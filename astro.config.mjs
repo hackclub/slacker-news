@@ -32,6 +32,9 @@ const RUNTIME_ENV = [
   "INDIGEST_API_KEY",
   "INDIGEST_API_URL",
   "INDIGEST_CACHE_TTL_MS",
+  "LOOPS_API_KEY",
+  "LOOPS_API_URL",
+  "LOOPS_NEWSLETTER_LISTS",
   "RSS_ACCESS_TOKEN",
 ];
 // In `astro dev` the browser would receive these too, and it has no `process`,
@@ -255,7 +258,7 @@ export default defineConfig({
   image: {
     domains: ["cdn.hackclub.com", "user-cdn.hackclub-assets.com"],
   },
-  redirects: legacyRedirects,
+  redirects: { ...legacyRedirects, "/rss": "/feeds/", "/rss/": "/feeds/" },
   vite: {
     define: useEmDash && !isDev ? runtimeEnv : {},
     resolve: {
