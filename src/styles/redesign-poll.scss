@@ -42,14 +42,6 @@ html.poll-old-colour {
   .video-embed-play:is(:hover, :focus-visible) .video-embed-thumb {
     filter: none;
   }
-
-  &.dark-mode .video-embed-thumb {
-    filter: grayscale(1) invert(1) hue-rotate(180deg);
-  }
-
-  &.dark-mode .video-embed-play:is(:hover, :focus-visible) .video-embed-thumb {
-    filter: invert(1) hue-rotate(180deg);
-  }
 }
 
 // ─── Animated emoji: still ───────────────────────────────────────────────────
@@ -77,6 +69,52 @@ html.poll-old-colour .poll-emoji-still {
 
 html.poll-old-colour .poll-emoji-still:hover {
   filter: none;
+}
+
+// ─── Dark mode ───────────────────────────────────────────────────────────────
+// Dark mode inverts the whole page and inverts images back. The filters above
+// replace that second invert on emoji, the Hack Club flag and video stills, and
+// the still-emoji canvas never had it, so they would show in negative. Put it back.
+
+@mixin poll-dark {
+  html.dark-mode {
+    @content;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    html:not(.light-mode):not(.dark-mode) {
+      @content;
+    }
+  }
+}
+
+@include poll-dark {
+  .poll-emoji-still {
+    filter: invert(1) hue-rotate(180deg);
+  }
+
+  &.poll-old-colour {
+    .emoji,
+    .footer-hc-inline,
+    .poll-emoji-still {
+      filter: grayscale(100%) invert(1) hue-rotate(180deg);
+    }
+
+    .emoji:hover,
+    .poll-emoji-still:hover,
+    :is(.front-lead, .opinion-item, .story-block, .slack-column-block, .front-pair-col):hover
+      :is(.emoji, .poll-emoji-still) {
+      filter: invert(1) hue-rotate(180deg);
+    }
+
+    .video-embed-thumb {
+      filter: grayscale(1) invert(1) hue-rotate(180deg);
+    }
+
+    .video-embed-play:is(:hover, :focus-visible) .video-embed-thumb {
+      filter: invert(1) hue-rotate(180deg);
+    }
+  }
 }
 
 // ─── Authors and profile pictures ────────────────────────────────────────────
