@@ -19,5 +19,5 @@ export default defineConfig({
   image: {
     domains: ["cdn.hackclub.com", "user-cdn.hackclub-assets.com"],
   },
-  redirects: legacyRedirects,
+  redirects: { ...legacyRedirects, "/rss": "/feeds/", "/rss/": "/feeds/" },
 });
