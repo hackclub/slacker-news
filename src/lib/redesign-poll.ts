@@ -86,11 +86,20 @@ export const POLL_QUESTIONS: PollQuestion[] = [
 ];
 
 export const POLL_STORAGE_KEY = "redesign-poll";
+// Looks tried from the results panel on the homepage, kept apart from the
+// poll's own answers.
+export const POLL_TRY_STORAGE_KEY = "redesign-poll-try";
 export const POLL_PATH = "/redesign-poll";
 
 export interface PollVote {
   choices: Record<string, PollChoice>;
   comments: string;
+}
+
+export interface PollResults {
+  // Rows with at least one answer.
+  voters: number;
+  questions: Record<string, Record<PollChoice, number>>;
 }
 
 const MAX_COMMENT_LENGTH = 2000;

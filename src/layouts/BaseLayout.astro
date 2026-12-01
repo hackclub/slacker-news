@@ -20,7 +20,7 @@ interface Props {
 
 import "../styles/main.scss";
 import "../styles/redesign-poll.scss";
-import { POLL_PATH, POLL_QUESTIONS, POLL_STORAGE_KEY } from "../lib/redesign-poll";
+import { POLL_PATH, POLL_QUESTIONS, POLL_STORAGE_KEY, POLL_TRY_STORAGE_KEY } from "../lib/redesign-poll";
 
 const {
   title,
@@ -442,20 +442,28 @@ const pollOldClasses = POLL_QUESTIONS.map(({ key, oldClass }) => ({ key, oldClas
     </script>
     <script
       is:inline
-      define:vars={{ pollOldClasses, pollStorageKey: POLL_STORAGE_KEY, pollPath: POLL_PATH }}
+      define:vars={{
+        pollOldClasses,
+        pollStorageKey: POLL_STORAGE_KEY,
+        pollTryStorageKey: POLL_TRY_STORAGE_KEY,
+        pollPath: POLL_PATH,
+      }}
     >
-      // Redesign poll preview: only inside the /redesign-poll frame, put back
-      // the old looks the reader has picked (src/lib/redesign-poll.ts).
+      // Redesign poll: put back the old looks the reader has picked
+      // (src/lib/redesign-poll.ts). Inside the /redesign-poll frame they come
+      // from the poll's answers; on the homepage, from the results panel's
+      // toggles. Elsewhere the site stays as it is.
       (function () {
         var framed = false;
         try {
           framed = window.parent !== window && window.parent.location.pathname === pollPath;
         } catch (_error) {}
-        if (!framed) return;
 
         function readChoices() {
+          var key = framed ? pollStorageKey : location.pathname === "/" ? pollTryStorageKey : null;
+          if (!key) return {};
           try {
-            return JSON.parse(sessionStorage.getItem(pollStorageKey) || "{}").choices || {};
+            return JSON.parse(sessionStorage.getItem(key) || "{}").choices || {};
           } catch (_error) {
             return {};
           }
@@ -497,6 +505,7 @@ const pollOldClasses = POLL_QUESTIONS.map(({ key, oldClass }) => ({ key, oldClas
         function apply() {
           var choices = readChoices();
           var root = document.documentElement;
+          root.classList.toggle("poll-framed", framed);
           pollOldClasses.forEach(function (question) {
             root.classList.toggle(question.oldClass, choices[question.key] === "old");
           });
@@ -509,6 +518,7 @@ const pollOldClasses = POLL_QUESTIONS.map(({ key, oldClass }) => ({ key, oldClas
         window.addEventListener("message", function (event) {
           if (event.origin === location.origin && event.data === pollStorageKey) apply();
         });
+        window.addEventListener(pollTryStorageKey, apply);
         // Slack columns and search results arrive after load.
         new MutationObserver(freezeAll).observe(document.documentElement, {
           childList: true,
