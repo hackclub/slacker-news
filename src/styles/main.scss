@@ -8,6 +8,11 @@ $text-color: #111111;
 $background-color: #f5f5f0;
 // One paper colour for every surface: page, masthead, footer and cards.
 $paper: #f5f5f0;
+$hairline: #d8d8cf;
+
+// Below this width the links no longer fit on one row (they need about
+// 665px, plus the sides) and fold into the menu.
+$nav-collapse: 760px;
 $code-background-color: #e8e8e8;
 $border-color-01: #000000;
 $border-color-02: #333333;
@@ -86,6 +91,10 @@ a {
 }
 
 .site-nav {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
   text-align: center;
   line-height: normal;
   margin-top: 10px;
@@ -107,9 +116,127 @@ a {
   }
   .nav-pip {
     color: #999;
-    @media screen and (max-width: 600px) {
-      display: none;
+  }
+}
+
+.nav-toggle {
+  display: none;
+}
+
+// Narrow screens: the links fold into a menu behind a button left of the logo,
+// and Log in stays on the right. Open, the menu drops over the newswire as a
+// full-width list on the paper, one link per row, ruled with hairlines,
+// closed off by a black rule.
+@media screen and (max-width: $nav-collapse) {
+  .site-header .wrapper {
+    position: relative;
+  }
+
+  .site-nav {
+    margin-top: 0;
+  }
+
+  html.js .nav-toggle {
+    position: absolute;
+    top: 50%;
+    left: 16px;
+    transform: translateY(-50%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: #000;
+    cursor: pointer;
+
+    svg {
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 2;
+      stroke-linecap: round;
     }
+  }
+
+  // The icon is drawn in the text colour, so dark mode's filter on <html>
+  // inverts it with the page; it mustn't get the second, undoing filter
+  // that images and other SVGs get.
+  html.dark-mode .nav-toggle svg,
+  html:not(.light-mode):not(.dark-mode) .nav-toggle svg {
+    filter: none;
+  }
+
+  .nav-toggle-close,
+  .site-nav--open .nav-toggle-open {
+    display: none;
+  }
+
+  .site-nav--open .nav-toggle-close {
+    display: inline;
+  }
+
+  // Without JavaScript the links stay out, wrapped under the logo.
+  html.no-js .site-nav .trigger {
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 4px 14px;
+    margin-top: 6px;
+  }
+
+  html.js .site-nav .nav-pip,
+  html.no-js .site-nav .nav-pip {
+    display: none;
+  }
+
+  html.js .site-nav .trigger {
+    display: none;
+    position: absolute;
+    top: 100%;
+    left: calc(50% - 50vw);
+    z-index: 50;
+    box-sizing: border-box;
+    width: 100vw;
+    padding: 0 16px;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    background: $paper;
+    border-bottom: 2px solid #000;
+    text-align: left;
+  }
+
+  html.js .site-nav--open .trigger {
+    display: flex;
+  }
+
+  // Log in sits opposite the menu button, level with the logo.
+  .site-nav > .action-button {
+    position: absolute;
+    top: 50%;
+    right: 16px;
+    transform: translateY(-50%);
+    margin: 0;
+  }
+
+  html.js .site-nav .trigger > .page-link {
+    display: block;
+    margin: 0 !important;
+    padding: 14px 0;
+    border-top: 1px solid $hairline;
+    border-radius: 0;
+    background: none;
+    color: #000 !important;
+    font-family: Georgia, serif;
+    font-size: 0.95rem;
+    letter-spacing: 0.1em;
+    text-align: left;
+    text-transform: uppercase;
+  }
+
+  html.js .site-nav .trigger > :first-child {
+    border-top: 0;
   }
 }
 
@@ -316,6 +443,28 @@ $front-max: 1328px;
   transition: none;
 }
 
+// Profile picture before a Slack author's name. Grey until hovered, like the
+// other Slack entities (see "Restore color" below).
+.byline-avatar {
+  filter: grayscale(100%);
+  transition: filter 0.15s ease;
+  display: inline-block;
+  width: 1.35em;
+  height: 1.35em;
+  margin-right: 0.3em;
+  vertical-align: -0.35em;
+  border-radius: 50%;
+  overflow: hidden;
+  background: #e8e8e2;
+
+  img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+}
+
 // Beside the big lead headline the byline stays reading size.
 .block-headline .byline {
   font-size: 0.45em;
@@ -434,18 +583,49 @@ $front-max: 1328px;
     text-underline-offset: 7px;
   }
 
+  // The excerpt fills whatever height the opinion rail gives the lead and
+  // never sets that height itself (contain: size), so the fitting script
+  // trims it to the rail. It keeps room for a few lines when the rail is short.
   .block-excerpts {
     flex: 1;
-    min-height: 0;
+    min-height: 8em;
     overflow: hidden;
+    contain: size;
   }
 
   .block-excerpt {
     font-size: 1.18rem;
     line-height: 1.65;
     color: #2a2a2a;
-    margin: 0;
-    white-space: pre-wrap;
+
+    p,
+    ul,
+    ol {
+      margin: 0 0 0.9em;
+    }
+
+    ul,
+    ol {
+      padding-left: 1.4em;
+    }
+
+    li {
+      margin: 0 0 0.4em;
+
+      > p {
+        margin: 0;
+      }
+    }
+
+    > :last-child,
+    li:last-child {
+      margin-bottom: 0;
+    }
+
+    .excerpt-link {
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
   }
 }
 
@@ -715,6 +895,11 @@ $front-max: 1328px;
 
   .front-lead .block-headline {
     font-size: 2rem;
+  }
+
+  .front-lead .block-excerpts {
+    contain: none;
+    min-height: 0;
   }
 
   .front-section {
@@ -999,74 +1184,166 @@ $front-max: 1328px;
   font-style: italic;
 }
 
-// ─── Acknowledgements block ──────────────────────────────────────────────────
+// ─── Acknowledgements page ───────────────────────────────────────────────────
+// Laid out like the homepage: wider than the reading column, each group of
+// people a row with its name in the left margin, separated by hairlines.
 
-.acknowledgements-section {
-  margin-bottom: 32px;
+$credits-max: 1040px;
 
-  &:last-child {
-    margin-bottom: 0;
-  }
+.credits {
+  --credits-gutter: 48px;
+  margin: 40px
+    calc(50% - min(#{$credits-max} / 2, 50vw - var(--credits-gutter))) 80px;
 }
 
-.acknowledgements-heading {
+.credits-head {
+  max-width: 40rem;
+  margin-bottom: 48px;
+}
+
+.credits-title {
+  margin: 0 0 14px;
   font-family: Georgia, serif;
-  font-size: 0.8rem;
-  font-weight: 700;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-  margin: 0 0 10px;
+  font-size: clamp(2.2rem, 6vw, 3.4rem);
+  font-weight: 900;
+  line-height: 1.04;
+  letter-spacing: -0.02em;
 }
 
-.acknowledgements-full-grid {
+.credits-lede {
+  margin: 0;
+  font-size: 1.15rem;
+  line-height: 1.6;
+  color: #333;
+}
+
+.credits-section {
   display: grid;
-  grid-template-columns: 1fr 1fr 1fr;
-  gap: 10px;
+  grid-template-columns: 200px minmax(0, 1fr);
+  gap: 48px;
+  padding: 36px 0 44px;
+  border-top: 1px solid $hairline;
+}
 
-  .acknowledgement-name {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    min-width: 0;
-    padding: 8px 12px;
-    border: 2px solid #000;
-    border-radius: 10px;
-    background: $paper;
-    font-size: 1.05rem;
-    line-height: 1.4;
+.credits-aside {
+  align-self: start;
+  position: sticky;
+  top: 24px;
+}
 
-    // Avatars stay muted until the box is hovered. The filter sits on the box
-    // rather than the image so that dark mode's own invert on <img> still
-    // applies underneath it; the box's text is black, so graying it is a no-op.
-    filter: grayscale(1);
-    transition: filter 0.15s ease;
+.credits-section-title {
+  margin: 0;
+  font-family: Georgia, serif;
+  font-size: 1.5rem;
+  font-weight: 900;
+  line-height: 1.1;
+}
 
-    &:hover,
-    &:focus-within {
-      filter: grayscale(0);
-    }
+.credits-section-note {
+  margin: 6px 0 0;
+  font-size: 0.85rem;
+  line-height: 1.45;
+  color: #666;
+}
 
-    // The mention is the only text in the box, so let it take the space left
-    // over and trim rather than push the avatar around.
-    .slack_user {
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
+.credits-people {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 22px 28px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.credits-person {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.credits-avatar {
+  flex: 0 0 auto;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: #e4e4dc;
+
+  &--blank {
+    display: block;
+    background-image: radial-gradient(
+      circle,
+      rgb(0 0 0 / 0.16) 1.2px,
+      transparent 1.5px
+    );
+    background-size: 6px 6px;
+  }
+}
+
+.credits-who {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.credits-name {
+  overflow: hidden;
+  font-size: 1.05rem;
+  font-weight: bold;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.credits .credits-stories {
+  font-size: 0.8rem;
+  letter-spacing: 0.04em;
+  color: #666;
+
+  &:hover {
+    color: #000;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+
+// Editors run the paper, so they get bigger portraits.
+.credits-people--lead {
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+
+  .credits-avatar {
+    width: 64px;
+    height: 64px;
   }
 
-  .acknowledgement-avatar {
-    flex: 0 0 auto;
-    width: 32px;
-    height: 32px;
-    border: 1px solid #000;
-    border-radius: 6px;
-    object-fit: cover;
-    background: #e8e8e0;
+  .credits-name {
+    font-size: 1.2rem;
+  }
+}
+
+@media (max-width: 800px) {
+  .credits-section {
+    grid-template-columns: 1fr;
+    gap: 20px;
+    padding: 28px 0 36px;
   }
 
-  @media screen and (max-width: 600px) {
-    grid-template-columns: 1fr 1fr;
+  .credits-aside {
+    position: static;
+  }
+}
+
+@media (max-width: 600px) {
+  .credits {
+    --credits-gutter: 16px;
+    margin-top: 28px;
+  }
+
+  .credits-people {
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 18px 16px;
   }
 }
 
@@ -1475,6 +1752,19 @@ $slack-link-bg-hover: rgba(18, 100, 163, 0.2);
 .front-pair-col:hover .slack_channel,
 .front-pair-col:hover .emoji {
   filter: grayscale(0%) !important;
+}
+
+// Profile pictures get their colour back with the name beside them, or with
+// the story or list they are in.
+.byline:hover .byline-avatar,
+.acknowledgement-name:hover .byline-avatar,
+.credits-person:hover .byline-avatar,
+.front-block:hover .byline-avatar,
+.front-lead:hover .byline-avatar,
+.opinion-item:hover .byline-avatar,
+.slack-column-block:hover .byline-avatar,
+.front-pair-col:hover .byline-avatar {
+  filter: none;
 }
 
 // ─── Page transitions ────────────────────────────────────────────────────────
