@@ -682,6 +682,7 @@ $front-max: 1328px;
 .newspaper-front .slack-column-block {
   display: block;
   background: $card-bg;
+  border: 0; // not .front-block's 2px one
   outline: $card-border;
   outline-offset: -1px;
   border-radius: $card-radius;
