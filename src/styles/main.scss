@@ -338,12 +338,29 @@ a {
   margin: 0;
 }
 
+// The homepage's boxes: stories, the lead and the opinion column. A hairline
+// black outline with soft corners, as the old landing page had, on a paper
+// tone rather than white.
+// The outline is drawn inside the box edge with `outline`, not `border`: a
+// border takes layout space and is snapped to whole device pixels, which on
+// some screens would shift the text widths worked out below by a fraction of a
+// pixel, enough to reflow a headline. An outline takes no space at all.
+$card-border: 1px solid #111;
+$card-radius: 12px;
+$card-bg: #fbfbf8;
+$card-bg-hover: #f1f1ea;
+
 // Homepage layout. The page breaks out of the 800px reading wrapper to a
 // wider measure. Each section is a two-column row: the section's name and
 // archive link sit in a left margin, its stories fill the right. Sections are
 // set apart by one hairline and generous vertical space.
 
-$front-max: 1200px;
+// The measure the text had before the boxes (1200px) plus what the boxes take:
+// each card's side padding and outline come off its text width, so the page
+// grows to give the text back. Four cards across: 4 x (270px text + 50px box)
+// + 3 x 16px gaps. The opinion column is 380px of text + 50px.
+$box-inset: 50px; // 25px padding (outline drawn inside it), each side
+$front-max: 1328px;
 
 .newspaper-front {
   // Escape the narrow .wrapper without touching the shared layout.
@@ -510,20 +527,28 @@ $front-max: 1200px;
 
 .front-top {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 380px;
-  gap: 56px;
+  grid-template-columns: minmax(0, 1fr) #{380px + $box-inset};
+  gap: 32px;
   align-items: stretch;
-  padding-bottom: 72px;
+  padding-bottom: 56px;
 }
 
 .front-lead {
   display: flex;
   flex-direction: column;
+  --lead-pad-x: 33px;
+  padding: 33px var(--lead-pad-x) 31px;
+  background: $card-bg;
+  outline: $card-border;
+  outline-offset: -1px;
+  border-radius: $card-radius;
+  overflow: hidden;
 
+  // The picture runs to the box's edges.
   .headline-media {
-    margin: 0 0 28px;
+    margin: -33px calc(-1 * var(--lead-pad-x)) 28px;
     overflow: hidden;
-    border-radius: 4px;
+    border-bottom: $card-border;
     background: #e8e8e2;
 
     img {
@@ -605,6 +630,11 @@ $front-max: 1200px;
 .front-rail {
   display: flex;
   flex-direction: column;
+  padding: 27px 25px 9px;
+  background: $card-bg;
+  outline: $card-border;
+  outline-offset: -1px;
+  border-radius: $card-radius;
 }
 
 .opinion-item {
@@ -641,7 +671,7 @@ $front-max: 1200px;
 .front-grid {
   display: grid;
   grid-template-columns: repeat(var(--front-grid-columns, 4), minmax(0, 1fr));
-  gap: 48px 40px;
+  gap: 16px;
 
   &--2 {
     --front-grid-columns: 2;
@@ -651,14 +681,16 @@ $front-max: 1200px;
 .newspaper-front .story-block,
 .newspaper-front .slack-column-block {
   display: block;
-  background: none;
-  border: none;
-  border-radius: 0;
-  padding: 0;
-  overflow: visible;
+  background: $card-bg;
+  border: 0; // not .front-block's 2px one
+  outline: $card-border;
+  outline-offset: -1px;
+  border-radius: $card-radius;
+  padding: 23px var(--card-pad-x, 25px);
+  overflow: hidden;
 
   &:hover {
-    background: none;
+    background: $card-bg-hover;
   }
 
   .story-block-title,
@@ -802,11 +834,41 @@ $front-max: 1200px;
   }
 }
 
+// Text as wide as before the boxes. Before them the front was
+// min(1200px, 100vw - 2 gutters) wide; now it is min($front-max, ...), and the
+// extra goes into the cards' side padding so their text stays where it was. A
+// row of N cards has boxes (W - 16(N-1)) / N wide, and its text was
+// (1200 - 40(N-1)) / N, so each side's padding is what is left over:
+// (W - 1200 + 24(N-1)) / 2N. That is 25px for four across and 38.5px for
+// two at full width. The lead's box is W - 462px, its
+// text 764px, so its padding is (W - 1228px) / 2. The page only has room
+// to be $front-max wide from a 1424px window (48px gutters); narrower windows
+// shrink the front as before, so the boxes simply take their share.
+@media (min-width: 1296px) {
+  .newspaper-front {
+    --front-w: min(#{$front-max}, 100vw - 2 * var(--front-gutter));
+  }
+
+  .front-grid {
+    --card-pad-x: max(
+      21px,
+      calc(
+        (var(--front-w) - 1200px + 24px * (var(--front-grid-columns, 4) - 1)) /
+          (2 * var(--front-grid-columns, 4))
+      )
+    );
+  }
+
+  .front-lead {
+    --lead-pad-x: max(33px, calc((var(--front-w) - 1228px) / 2 + 1px));
+  }
+}
+
 // ─── Narrower screens ────────────────────────────────────────────────────────
 
 @media (max-width: 1100px) {
   .front-top {
-    grid-template-columns: minmax(0, 1fr) 300px;
+    grid-template-columns: minmax(0, 1fr) #{300px + $box-inset};
     gap: 48px;
   }
 
