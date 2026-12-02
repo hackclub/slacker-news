@@ -1,6 +1,11 @@
 import type { APIRoute } from "astro";
 import { createHash } from "node:crypto";
-import { parsePollVote, POLL_QUESTIONS, type PollResults, type PollVote } from "../../lib/redesign-poll";
+import {
+  parsePollVote,
+  POLL_QUESTIONS,
+  type PollResults,
+  type PollVote,
+} from "../../lib/redesign-poll";
 
 export const prerender = false;
 
@@ -54,7 +59,7 @@ async function storeVote(vote: StoredVote): Promise<StoreResult> {
       const formula = `AND({IP hash} = '${vote.ipHash}', IS_AFTER({Submitted at}, DATEADD(NOW(), -1, 'days')))`;
       const recent = await fetch(
         `${tableUrl}?pageSize=${ANONYMOUS_VOTES_PER_DAY}&fields%5B%5D=IP%20hash&filterByFormula=${encodeURIComponent(formula)}`,
-        { headers }
+        { headers },
       );
       if (!recent.ok) throw new Error(`Airtable lookup ${recent.status}`);
       const { records } = (await recent.json()) as { records: unknown[] };
@@ -79,11 +84,15 @@ async function storeVote(vote: StoredVote): Promise<StoreResult> {
       body: JSON.stringify({
         records: [{ fields }],
         typecast: true,
-        ...(vote.slackId ? { performUpsert: { fieldsToMergeOn: ["Slack ID"] } } : {}),
+        ...(vote.slackId
+          ? { performUpsert: { fieldsToMergeOn: ["Slack ID"] } }
+          : {}),
       }),
     });
     if (!response.ok) {
-      throw new Error(`Airtable write ${response.status}: ${await response.text()}`);
+      throw new Error(
+        `Airtable write ${response.status}: ${await response.text()}`,
+      );
     }
     return "saved";
   } catch (error) {
@@ -101,7 +110,9 @@ function json(body: unknown, status: number): Response {
 
 function hashIp(request: Request, clientAddress: string | undefined): string {
   const ip =
-    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || clientAddress || "unknown";
+    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+    clientAddress ||
+    "unknown";
   return createHash("sha256")
     .update(`${env("POLL_IP_SALT") ?? ""}:${ip}`)
     .digest("hex");
@@ -133,16 +144,25 @@ export const POST: APIRoute = async ({ request, locals, clientAddress }) => {
       return json({ ok: true }, 200);
     case "rate-limited":
       return json(
-        { error: "You've voted a few times today already. Sign in with Hack Club to change your vote." },
-        429
+        {
+          error:
+            "You've voted a few times today already. Sign in with Hack Club to change your vote.",
+        },
+        429,
       );
     case "not-configured":
       return json(
-        { error: "Voting isn't open yet, so this wasn't saved. Your picks stay in this tab." },
-        503
+        {
+          error:
+            "Voting isn't open yet, so this wasn't saved. Your picks stay in this tab.",
+        },
+        503,
       );
     default:
-      return json({ error: "Couldn't save your vote. Try again in a moment." }, 502);
+      return json(
+        { error: "Couldn't save your vote. Try again in a moment." },
+        502,
+      );
   }
 };
 
@@ -162,7 +182,8 @@ async function loadResults(): Promise<PollResults | null> {
   if (!token || !baseId) return null;
 
   const results: PollResults = { voters: 0, questions: {} };
-  for (const { key } of POLL_QUESTIONS) results.questions[key] = { new: 0, old: 0 };
+  for (const { key } of POLL_QUESTIONS)
+    results.questions[key] = { new: 0, old: 0 };
 
   const params = new URLSearchParams({ pageSize: "100" });
   params.append("fields[]", "Comments");
@@ -173,7 +194,7 @@ async function loadResults(): Promise<PollResults | null> {
     if (offset) params.set("offset", offset);
     const response = await fetch(
       `https://api.airtable.com/v0/${baseId}/${encodeURIComponent(table)}?${params}`,
-      { headers: { Authorization: `Bearer ${token}` } }
+      { headers: { Authorization: `Bearer ${token}` } },
     );
     if (!response.ok) throw new Error(`Airtable results ${response.status}`);
     const page = (await response.json()) as {
@@ -181,7 +202,12 @@ async function loadResults(): Promise<PollResults | null> {
       offset?: string;
     };
     for (const { fields } of page.records) {
-      if (String(fields.Comments ?? "").trim().startsWith("TEST")) continue;
+      if (
+        String(fields.Comments ?? "")
+          .trim()
+          .startsWith("TEST")
+      )
+        continue;
       let answered = false;
       for (const [key, field] of Object.entries(FIELDS)) {
         const choice = fields[field];
@@ -208,7 +234,8 @@ export const GET: APIRoute = async () => {
     return new Response(JSON.stringify(cachedResults.results), {
       headers: {
         "content-type": "application/json",
-        "cache-control": "public, max-age=60, s-maxage=60, stale-while-revalidate=300",
+        "cache-control":
+          "public, max-age=60, s-maxage=60, stale-while-revalidate=300",
       },
     });
   } catch (error) {

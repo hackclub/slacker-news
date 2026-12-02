@@ -29,7 +29,13 @@ html.poll-old-colour {
   .byline:hover .byline-avatar,
   .acknowledgements-full-grid .acknowledgement-name:hover,
   .acknowledgements-full-grid .acknowledgement-name:focus-within,
-  :is(.front-lead, .opinion-item, .story-block, .slack-column-block, .front-pair-col):hover
+  :is(
+      .front-lead,
+      .opinion-item,
+      .story-block,
+      .slack-column-block,
+      .front-pair-col
+    ):hover
     :is(.slack_user, .slack_channel, .emoji, .byline-avatar) {
     filter: none;
   }
@@ -102,7 +108,13 @@ html.poll-old-colour .poll-emoji-still:hover {
 
     .emoji:hover,
     .poll-emoji-still:hover,
-    :is(.front-lead, .opinion-item, .story-block, .slack-column-block, .front-pair-col):hover
+    :is(
+        .front-lead,
+        .opinion-item,
+        .story-block,
+        .slack-column-block,
+        .front-pair-col
+      ):hover
       :is(.emoji, .poll-emoji-still) {
       filter: invert(1) hue-rotate(180deg);
     }

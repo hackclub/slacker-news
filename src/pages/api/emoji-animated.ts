@@ -20,7 +20,7 @@ export const GET: APIRoute = async ({ url }) => {
   try {
     const response = await fetch(
       `https://cachet.hackclub.com/emojis/${encodeURIComponent(name)}/r`,
-      { redirect: "manual" }
+      { redirect: "manual" },
     );
     const location = response.headers.get("location") ?? "";
     animated = new URL(location, "https://cachet.hackclub.com").pathname
