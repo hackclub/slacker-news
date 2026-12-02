@@ -20,17 +20,23 @@ import { titleTransitionName } from "./transitions";
 const HOVER_DELAY = 80;
 
 function storyLink(target: EventTarget | null): HTMLAnchorElement | null {
-  const anchor = target instanceof Element ? target.closest<HTMLAnchorElement>("a[href]") : null;
+  const anchor =
+    target instanceof Element
+      ? target.closest<HTMLAnchorElement>("a[href]")
+      : null;
   if (!anchor || anchor.origin !== location.origin) return null;
   const name = titleTransitionName(anchor.pathname);
-  return document.querySelector(`[data-vt-title="${CSS.escape(name)}"]`) ? anchor : null;
+  return document.querySelector(`[data-vt-title="${CSS.escape(name)}"]`)
+    ? anchor
+    : null;
 }
 
 let hoverTimer = 0;
 
 function hoverIn(anchor: HTMLAnchorElement | null) {
   clearTimeout(hoverTimer);
-  if (anchor) hoverTimer = window.setTimeout(() => prefetch(anchor.href), HOVER_DELAY);
+  if (anchor)
+    hoverTimer = window.setTimeout(() => prefetch(anchor.href), HOVER_DELAY);
 }
 
 export function initStoryPrefetch() {
@@ -48,8 +54,14 @@ export function initStoryPrefetch() {
     },
     { passive: true },
   );
-  document.addEventListener("focusin", (event) => hoverIn(storyLink(event.target)), { passive: true });
-  document.addEventListener("focusout", () => clearTimeout(hoverTimer), { passive: true });
+  document.addEventListener(
+    "focusin",
+    (event) => hoverIn(storyLink(event.target)),
+    { passive: true },
+  );
+  document.addEventListener("focusout", () => clearTimeout(hoverTimer), {
+    passive: true,
+  });
 
   // A deliberate touch, so it goes ahead even on Data Saver or 2G, as
   // Astro's own tap prefetch does.
