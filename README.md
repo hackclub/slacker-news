@@ -233,8 +233,9 @@ The plugin's **Newsletters** setting says what happens next:
   that call alone sends is not confirmed. Try it on a list of one address first.
 - **Do nothing.**
 
-An article whose category has no list, a members-only article, and one with
-**Email to subscribers** switched off in the editor are never emailed. A
+An article whose category has no list, a members-only article, and one without
+**Email to subscribers** switched on in the editor (it starts on for a new article)
+are never emailed. A
 campaign is made once per article, so republishing does not send it again; if
 Loops fails part way, the same task that runs the polls resumes it every ten
 minutes. The Slack channel hears when a draft or a send is ready.

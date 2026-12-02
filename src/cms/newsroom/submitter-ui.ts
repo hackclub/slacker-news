@@ -15,6 +15,7 @@ const HIDDEN_LINKS = [
   'a[href*="/_emdash/admin/calendar"]',
   'a[href*="/content/changelogs"]',
   'a[href*="/content/pages"]',
+  'a[href*="/content/polls"]',
   'a[href*="/_emdash/admin/media"]',
   'a[href*="/plugins/newsroom/queue"]',
   'a[href*="/plugins/newsroom/slack"]',
