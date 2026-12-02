@@ -93,8 +93,9 @@ const threads =
             {commentLimitsEnabled() && (
               <>
                 {" "}
-                Each account gets {COMMENT_LIMITS.perDay} a day and {COMMENT_LIMITS.total} in all.
-                {result.viewer && ` You have used ${result.viewer.used} of ${result.viewer.total}.`}
+                Each account gets {COMMENT_LIMITS.perDay} a day
+                {COMMENT_LIMITS.totalSet && ` and ${COMMENT_LIMITS.total.toLocaleString("en-US")} in all`}.
+                {result.viewer && ` You have used ${result.viewer.usedToday} of ${result.viewer.perDay} today.`}
               </>
             )}
           </p>

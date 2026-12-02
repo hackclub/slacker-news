@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import {
   linkedTimestamps,
   nestComments,
+  parseCommentLimits,
   withoutReplyLink,
   type Comment,
   type CommentNode,
@@ -160,5 +161,45 @@ describe("the link that nested a comment", () => {
     expect(
       withoutReplyLink(`<https://example.com|site>`, parent, CHANNEL),
     ).toBe("<https://example.com|site>");
+  });
+});
+
+describe("parseCommentLimits", () => {
+  test("defaults to 2 a day, no total, Eastern time, hidden", () => {
+    expect(parseCommentLimits({})).toEqual({
+      perDay: 2,
+      total: 1_000_000,
+      totalSet: false,
+      timeZone: "America/New_York",
+      overLimit: "hide",
+    });
+  });
+
+  test("reads the limits and what happens over them", () => {
+    expect(
+      parseCommentLimits({
+        COMMENT_LIMIT_PER_DAY: "5",
+        COMMENT_LIMIT_TOTAL: " 40 ",
+        COMMENT_LIMIT_TIME_ZONE: "Europe/London",
+        COMMENT_OVER_LIMIT: "Remove",
+      }),
+    ).toEqual({
+      perDay: 5,
+      total: 40,
+      totalSet: true,
+      timeZone: "Europe/London",
+      overLimit: "remove",
+    });
+  });
+
+  test("ignores values that are not positive whole numbers", () => {
+    const limits = parseCommentLimits({
+      COMMENT_LIMIT_PER_DAY: "0",
+      COMMENT_LIMIT_TOTAL: "lots",
+      COMMENT_OVER_LIMIT: "delete",
+    });
+    expect(limits.perDay).toBe(2);
+    expect(limits.totalSet).toBe(false);
+    expect(limits.overLimit).toBe("hide");
   });
 });

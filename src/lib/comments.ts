@@ -4,12 +4,49 @@ import { INDIGEST_TIMEOUT_MS } from "./indigest";
 // comments channel (#news in production). Indigest ingests them and enforces
 // the limits; the site only reads. See docs/comments-plan.md.
 
-export const COMMENT_LIMITS = {
-  perDay: 2,
-  total: 3,
-  // A "day" ends at midnight Eastern.
-  timeZone: "America/New_York",
-} as const;
+// Indigest needs a total; with COMMENT_LIMIT_TOTAL unset this stands in for
+// "no total limit".
+const NO_TOTAL = 1_000_000;
+
+export type CommentLimits = {
+  perDay: number;
+  total: number;
+  // Whether the total is a real limit worth telling readers about.
+  totalSet: boolean;
+  // A "day" ends at midnight in this zone.
+  timeZone: string;
+  // Over-limit replies are always hidden on the site; "remove" also has
+  // Indigest delete them from Slack through Prometheus.
+  overLimit: "hide" | "remove";
+};
+
+type CommentEnv = {
+  COMMENT_LIMIT_PER_DAY?: string;
+  COMMENT_LIMIT_TOTAL?: string;
+  COMMENT_LIMIT_TIME_ZONE?: string;
+  COMMENT_OVER_LIMIT?: string;
+};
+
+function positiveInteger(value: string | undefined): number | undefined {
+  const n = Number(value?.trim());
+  return value?.trim() && Number.isInteger(n) && n > 0 ? n : undefined;
+}
+
+export function parseCommentLimits(env: CommentEnv): CommentLimits {
+  const total = positiveInteger(env.COMMENT_LIMIT_TOTAL);
+  return {
+    perDay: positiveInteger(env.COMMENT_LIMIT_PER_DAY) ?? 2,
+    total: total ?? NO_TOTAL,
+    totalSet: total !== undefined,
+    timeZone: env.COMMENT_LIMIT_TIME_ZONE?.trim() || "America/New_York",
+    overLimit:
+      env.COMMENT_OVER_LIMIT?.trim().toLowerCase() === "remove"
+        ? "remove"
+        : "hide",
+  };
+}
+
+export const COMMENT_LIMITS = parseCommentLimits(import.meta.env);
 
 // Limits are off unless COMMENT_LIMITS_ENABLED is 1 or true. Without them every
 // reply in a card's thread shows, and nothing is said about allowances.
@@ -81,6 +118,7 @@ export async function getComments(
     url.searchParams.set("perDay", String(COMMENT_LIMITS.perDay));
     url.searchParams.set("total", String(COMMENT_LIMITS.total));
     url.searchParams.set("timeZone", COMMENT_LIMITS.timeZone);
+    url.searchParams.set("overLimit", COMMENT_LIMITS.overLimit);
     if (viewerSlackId) url.searchParams.set("viewer", viewerSlackId);
   }
 
