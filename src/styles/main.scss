@@ -1179,6 +1179,56 @@ $front-max: 1328px;
   }
 }
 
+// ─── Paused emoji ────────────────────────────────────────────────────────────
+// On the homepage (html.emoji-paused, set by the script in BaseLayout.astro)
+// each emoji shows as a still canvas of its first frame, grey like the
+// emoji beside it. The animated image comes back while the emoji, or the
+// story or list it is in, is hovered.
+
+html.emoji-paused {
+  img.emoji[data-still] {
+    display: none;
+  }
+
+  .emoji-still {
+    height: 1.2em;
+    width: auto;
+    vertical-align: middle;
+    filter: grayscale(100%);
+  }
+
+  .emoji-hold:hover,
+  :is(
+      .front-lead,
+      .opinion-item,
+      .story-block,
+      .slack-column-block,
+      .front-pair-col,
+      .linked-card
+    ):hover
+    .emoji-hold {
+    img.emoji[data-still] {
+      display: inline;
+    }
+
+    .emoji-still {
+      display: none;
+    }
+  }
+}
+
+// A canvas isn't an image, so dark mode's second invert (which puts images
+// back) doesn't reach it. Give it that invert itself.
+html.dark-mode.emoji-paused .emoji-still {
+  filter: invert(1) hue-rotate(180deg) grayscale(100%);
+}
+
+@media (prefers-color-scheme: dark) {
+  html:not(.light-mode):not(.dark-mode).emoji-paused .emoji-still {
+    filter: invert(1) hue-rotate(180deg) grayscale(100%);
+  }
+}
+
 .slack-empty {
   color: #666;
   font-style: italic;
