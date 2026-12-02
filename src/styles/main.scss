@@ -216,7 +216,11 @@ $hairline: #d8d8cf;
 // The homepage's boxes: stories, the lead and the opinion column. A hairline
 // black outline with soft corners, as the old landing page had, on a paper
 // tone rather than white.
-$card-border: 1.5px solid #111;
+// The outline is drawn inside the box edge with `outline`, not `border`: a
+// border takes layout space and is snapped to whole device pixels, which on
+// some screens would shift the text widths worked out below by a fraction of a
+// pixel, enough to reflow a headline. An outline takes no space at all.
+$card-border: 1px solid #111;
 $card-radius: 12px;
 $card-bg: #fbfbf8;
 $card-bg-hover: #f1f1ea;
@@ -228,10 +232,10 @@ $card-bg-hover: #f1f1ea;
 
 // The measure the text had before the boxes (1200px) plus what the boxes take:
 // each card's side padding and outline come off its text width, so the page
-// grows to give the text back. Four cards across: 4 x (270px text + 51px box)
-// + 3 x 16px gaps. The opinion column is 380px of text + 51px.
-$box-inset: 51px; // 24px padding + 1.5px outline, each side
-$front-max: 1332px;
+// grows to give the text back. Four cards across: 4 x (270px text + 50px box)
+// + 3 x 16px gaps. The opinion column is 380px of text + 50px.
+$box-inset: 50px; // 25px padding (outline drawn inside it), each side
+$front-max: 1328px;
 
 .newspaper-front {
   // Escape the narrow .wrapper without touching the shared layout.
@@ -385,16 +389,17 @@ $front-max: 1332px;
 .front-lead {
   display: flex;
   flex-direction: column;
-  --lead-pad-x: 32px;
-  padding: 32px var(--lead-pad-x) 30px;
+  --lead-pad-x: 33px;
+  padding: 33px var(--lead-pad-x) 31px;
   background: $card-bg;
-  border: $card-border;
+  outline: $card-border;
+  outline-offset: -1px;
   border-radius: $card-radius;
   overflow: hidden;
 
   // The picture runs to the box's edges.
   .headline-media {
-    margin: -32px calc(-1 * var(--lead-pad-x)) 28px;
+    margin: -33px calc(-1 * var(--lead-pad-x)) 28px;
     overflow: hidden;
     border-bottom: $card-border;
     background: #e8e8e2;
@@ -447,9 +452,10 @@ $front-max: 1332px;
 .front-rail {
   display: flex;
   flex-direction: column;
-  padding: 26px 24px 8px;
+  padding: 27px 25px 9px;
   background: $card-bg;
-  border: $card-border;
+  outline: $card-border;
+  outline-offset: -1px;
   border-radius: $card-radius;
 }
 
@@ -498,9 +504,10 @@ $front-max: 1332px;
 .newspaper-front .slack-column-block {
   display: block;
   background: $card-bg;
-  border: $card-border;
+  outline: $card-border;
+  outline-offset: -1px;
   border-radius: $card-radius;
-  padding: 22px var(--card-pad-x, 24px);
+  padding: 23px var(--card-pad-x, 25px);
   overflow: hidden;
 
   &:hover {
@@ -653,9 +660,9 @@ $front-max: 1332px;
 // extra goes into the cards' side padding so their text stays where it was. A
 // row of N cards has boxes (W - 16(N-1)) / N wide, and its text was
 // (1200 - 40(N-1)) / N, so each side's padding is what is left over:
-// (W - 1200 + 24(N-1)) / 2N - 1.5px (the outline). That is 24px for four
-// across and 37.5px for two at full width. The lead's box is W - 463px, its
-// text 764px, so its padding is (W - 1230px) / 2. Below 1296px the front was
+// (W - 1200 + 24(N-1)) / 2N. That is 25px for four across and 38.5px for
+// two at full width. The lead's box is W - 462px, its
+// text 764px, so its padding is (W - 1228px) / 2. Below 1296px the front was
 // already shrinking on the old page, so the boxes simply take their share.
 @media (min-width: 1296px) {
   .newspaper-front {
@@ -664,16 +671,16 @@ $front-max: 1332px;
 
   .front-grid {
     --card-pad-x: max(
-      20px,
+      21px,
       calc(
         (var(--front-w) - 1200px + 24px * (var(--front-grid-columns, 4) - 1)) /
-          (2 * var(--front-grid-columns, 4)) - 1.5px
+          (2 * var(--front-grid-columns, 4))
       )
     );
   }
 
   .front-lead {
-    --lead-pad-x: max(32px, calc((var(--front-w) - 1230px) / 2));
+    --lead-pad-x: max(33px, calc((var(--front-w) - 1228px) / 2 + 1px));
   }
 }
 
