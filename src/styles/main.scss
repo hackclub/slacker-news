@@ -338,7 +338,6 @@ a {
   margin: 0;
 }
 
-$hairline: #d8d8cf;
 
 // The homepage's boxes: stories, the lead and the opinion column. A hairline
 // black outline with soft corners, as the old landing page had, on a paper
@@ -842,8 +841,9 @@ $front-max: 1328px;
 // (1200 - 40(N-1)) / N, so each side's padding is what is left over:
 // (W - 1200 + 24(N-1)) / 2N. That is 25px for four across and 38.5px for
 // two at full width. The lead's box is W - 462px, its
-// text 764px, so its padding is (W - 1228px) / 2. Below 1296px the front was
-// already shrinking on the old page, so the boxes simply take their share.
+// text 764px, so its padding is (W - 1228px) / 2. The page only has room
+// to be $front-max wide from a 1424px window (48px gutters); narrower windows
+// shrink the front as before, so the boxes simply take their share.
 @media (min-width: 1296px) {
   .newspaper-front {
     --front-w: min(#{$front-max}, 100vw - 2 * var(--front-gutter));
