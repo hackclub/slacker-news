@@ -580,7 +580,11 @@ $front-max: 1200px;
   min-height: 140px;
   border-radius: 4px;
   background-color: #ecece6;
-  background-image: radial-gradient(circle, rgb(0 0 0 / 0.13) 1.2px, transparent 1.5px);
+  background-image: radial-gradient(
+    circle,
+    rgb(0 0 0 / 0.13) 1.2px,
+    transparent 1.5px
+  );
   background-size: 7px 7px;
   animation: placeholder-print 1.4s ease-in-out infinite alternate;
 }

@@ -12,9 +12,11 @@ const DURATION = 650;
 let busy = false;
 
 export function themeWipe(from: Element | null, swap: () => void) {
-  const start = (document as Document & {
-    startViewTransition?: (update: () => void) => { finished: Promise<void> };
-  }).startViewTransition;
+  const start = (
+    document as Document & {
+      startViewTransition?: (update: () => void) => { finished: Promise<void> };
+    }
+  ).startViewTransition;
   if (busy) return;
   if (!start || matchMedia("(prefers-reduced-motion: reduce)").matches) {
     swap();
@@ -26,7 +28,8 @@ export function themeWipe(from: Element | null, swap: () => void) {
   const x = box ? box.left + box.width / 2 : innerWidth / 2;
   const y = box ? box.top + box.height / 2 : 0;
   // Far enough to pass the farthest corner, rim included.
-  const end = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)) + 160;
+  const end =
+    Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)) + 160;
 
   // The newswire keeps scrolling: a copy in the old colours goes underneath
   // it, in step with it, and both stay live through the wipe (main.scss).
@@ -38,7 +41,9 @@ export function themeWipe(from: Element | null, swap: () => void) {
     // a fractional height (under a 89.6px logo). Measured that way the copy
     // lands a fraction of a pixel off and its edge shows as a line under the
     // ticker for the length of the wipe. Place it from the exact boxes.
-    const parent = (ticker.offsetParent ?? document.body).getBoundingClientRect();
+    const parent = (
+      ticker.offsetParent ?? document.body
+    ).getBoundingClientRect();
     copy = ticker.cloneNode(true) as HTMLElement;
     copy.removeAttribute("id");
     copy.removeAttribute("data-astro-transition-persist");
@@ -76,7 +81,14 @@ export function themeWipe(from: Element | null, swap: () => void) {
   const done = () => {
     root.classList.remove("theme-wiping");
     copy?.remove();
-    for (const name of ["--wipe-x", "--wipe-y", "--wipe-tx", "--wipe-ty", "--wipe-end", "--wipe-duration"]) {
+    for (const name of [
+      "--wipe-x",
+      "--wipe-y",
+      "--wipe-tx",
+      "--wipe-ty",
+      "--wipe-end",
+      "--wipe-duration",
+    ]) {
       root.style.removeProperty(name);
     }
     busy = false;

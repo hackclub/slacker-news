@@ -8,7 +8,15 @@
 // dots are up, so a plain-text fallback inside it can hide. Returns a
 // function that stops the plate.
 
-type Dot = { hx: number; hy: number; x: number; y: number; vx: number; vy: number; r: number };
+type Dot = {
+  hx: number;
+  hy: number;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  r: number;
+};
 
 export function mountHalftone(plate: HTMLElement, text: string): () => void {
   const canvas = plate.querySelector<HTMLCanvasElement>("canvas");
@@ -61,8 +69,14 @@ export function mountHalftone(plate: HTMLElement, text: string): () => void {
         let covered = 0;
         for (let sy = -1; sy <= 1; sy++) {
           for (let sx = -1; sx <= 1; sx++) {
-            const px = Math.min(mask.width - 1, Math.max(0, Math.round(x + (sx * cell) / 3)));
-            const py = Math.min(mask.height - 1, Math.max(0, Math.round(y + (sy * cell) / 3)));
+            const px = Math.min(
+              mask.width - 1,
+              Math.max(0, Math.round(x + (sx * cell) / 3)),
+            );
+            const py = Math.min(
+              mask.height - 1,
+              Math.max(0, Math.round(y + (sy * cell) / 3)),
+            );
             covered += pixels[(py * mask.width + px) * 4 + 3] / 255;
           }
         }
@@ -87,7 +101,10 @@ export function mountHalftone(plate: HTMLElement, text: string): () => void {
 
   // Two inks. The red plate lags each dot by its speed, so moving dots
   // smear out of register and a dot at rest hides its red under the black.
-  const red = getComputedStyle(document.documentElement).getPropertyValue("--hc-red").trim() || "#ec3750";
+  const red =
+    getComputedStyle(document.documentElement)
+      .getPropertyValue("--hc-red")
+      .trim() || "#ec3750";
 
   function draw() {
     context!.clearRect(0, 0, width, height);
@@ -152,7 +169,10 @@ export function mountHalftone(plate: HTMLElement, text: string): () => void {
       dot.vy *= 0.82;
       dot.x += dot.vx;
       dot.y += dot.vy;
-      if (Math.abs(dot.vx) + Math.abs(dot.vy) > 0.02 || Math.abs(dot.x - dot.hx) + Math.abs(dot.y - dot.hy) > 0.3) {
+      if (
+        Math.abs(dot.vx) + Math.abs(dot.vy) > 0.02 ||
+        Math.abs(dot.x - dot.hx) + Math.abs(dot.y - dot.hy) > 0.3
+      ) {
         moving = true;
       } else {
         dot.x = dot.hx;
