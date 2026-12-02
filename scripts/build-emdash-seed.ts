@@ -375,11 +375,75 @@ const seed = {
       ],
     },
     {
+      slug: "polls",
+      label: "Polls",
+      labelSingular: "Poll",
+      urlPattern: "/polls/{slug}",
+      sortOrder: 3,
+      dateField: "starts_at",
+      supports,
+      fields: [
+        { ...title, label: "Question" },
+        {
+          slug: "description",
+          label: "Details",
+          type: "text",
+          options: {
+            rows: 3,
+            helpText:
+              "Optional. A sentence or two of context under the question.",
+          },
+        },
+        {
+          slug: "options",
+          label: "Options",
+          type: "text",
+          required: true,
+          options: {
+            rows: 6,
+            helpText:
+              "One option to a line, two to ten of them. In Slack people vote by reacting with the option's number.",
+          },
+        },
+        {
+          slug: "starts_at",
+          label: "Opens",
+          type: "datetime",
+          required: true,
+          options: {
+            helpText:
+              "The poll is posted to Slack and shown on the site from this time. Publish it before then and it goes up when it opens.",
+          },
+        },
+        {
+          slug: "ends_at",
+          label: "Closes",
+          type: "datetime",
+          required: true,
+          options: {
+            helpText:
+              "After this the site shows the poll as closed, and Slack gets the result.",
+          },
+        },
+        {
+          slug: "slack_channel",
+          label: "Slack channel",
+          type: "select",
+          defaultValue: "news",
+          validation: { options: ["news", "meta"] },
+          options: {
+            helpText:
+              "Where the poll is posted. The channels are set in Plugins, Newsroom, Settings.",
+          },
+        },
+      ],
+    },
+    {
       slug: "pages",
       label: "Pages",
       labelSingular: "Page",
       urlPattern: "/{slug}",
-      sortOrder: 3,
+      sortOrder: 4,
       supports,
       fields: [{ ...title, required: false }, bodyFormat, body, bodyRich],
     },

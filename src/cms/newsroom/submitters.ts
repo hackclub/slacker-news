@@ -13,7 +13,9 @@
  *  - one post, if they wrote it, or were added to it as a collaborator, who
  *    may read it but not change it;
  *  - the newsroom plugin's routes, which check the same thing themselves
- *    (plugin.ts, `levelOn`).
+ *    (plugin.ts, `levelOn`);
+ *  - pictures: they may upload images of a limited size (media-rules.ts) and
+ *    see only the ones they uploaded themselves.
  *
  * Everything else is refused, including publishing: only editors put things
  * live. What a submitter may write into an article is the plugin's
@@ -23,6 +25,7 @@
 import type { APIContext, MiddlewareNext } from "astro";
 import { getDb } from "emdash/runtime";
 import { sql } from "kysely";
+import { imageProblem, MAX_IMAGE_BYTES } from "./media-rules";
 
 const EDITOR = 40;
 const API = "/_emdash/api/";
@@ -62,6 +65,31 @@ async function entryOfRevision(revisionId: string): Promise<string | null> {
   return row && row.collection === COLLECTION ? row.entry_id : null;
 }
 
+async function mediaAuthor(mediaId: string): Promise<string | null> {
+  const found = await sql<{ author_id: string | null }>`
+    select author_id from media where id = ${mediaId}
+  `.execute(await getDb());
+  return found.rows[0]?.author_id ?? null;
+}
+
+/** Only the part of a media list that the submitter uploaded. */
+async function ownMedia(response: Response, userId: string): Promise<Response> {
+  if (!response.ok) return response;
+  const json = (await response.json()) as {
+    data?: { items?: { authorId?: string | null }[]; totalCount?: number };
+    items?: { authorId?: string | null }[];
+  };
+  const body = json.data ?? json;
+  if (Array.isArray(body.items)) {
+    body.items = body.items.filter((item) => item.authorId === userId);
+    if ("totalCount" in body) body.totalCount = body.items.length;
+  }
+  return Response.json(json, {
+    status: response.status,
+    headers: { "Cache-Control": "no-store" },
+  });
+}
+
 /** What the owner of a post may do under `/content/posts/<id>/…`. */
 const OWNER_PARTS = [
   /^room$/,
@@ -87,11 +115,44 @@ export async function submitterGate(
   const path = context.url.pathname.replace(/\/$/, "");
   if (!path.startsWith(API)) return next();
   const user = context.locals.user as User | null | undefined;
-  // Nobody signed in: EmDash decides. Editors and up: no limits here.
-  if (!user || user.role >= EDITOR) return next();
+  // Nobody signed in: EmDash decides.
+  if (!user) return next();
 
   const rest = path.slice(API.length);
   const method = context.request.method;
+
+  // Uploads go through this server, for everyone, not straight from the
+  // browser to the bucket: that would need the bucket opened to this site's
+  // origin (CORS), and could not be checked for what a submitter may send.
+  // EmDash's editor falls back to a plain upload when told this is unsupported.
+  if (method === "POST" && rest === "media/upload-url") {
+    if (user.role < EDITOR) {
+      const body = (await context.request
+        .clone()
+        .json()
+        .catch(() => null)) as {
+        filename?: string;
+        contentType?: string;
+        size?: number;
+      } | null;
+      const problem = imageProblem({
+        name: String(body?.filename ?? ""),
+        type: String(body?.contentType ?? ""),
+        size: Number(body?.size),
+      });
+      if (problem) return refuse(problem);
+    }
+    return Response.json(
+      {
+        success: false,
+        error: { code: "NO_STORAGE", message: "Upload through the server." },
+      },
+      { status: 501, headers: { "Cache-Control": "no-store" } },
+    );
+  }
+
+  // Editors and up: no other limits here.
+  if (user.role >= EDITOR) return next();
   const reading = method === "GET" || method === "HEAD";
 
   if (rest.startsWith("auth/")) return next();
@@ -107,9 +168,45 @@ export async function submitterGate(
   if (import.meta.env.DEV && rest === "typegen") return next();
   if (
     method === "POST" &&
-    /^plugins\/newsroom\/(threads|slack|admin)$/.test(rest)
+    /^plugins\/newsroom\/(threads|slack|admin|profile)$/.test(rest)
   )
     return next();
+
+  // Pictures: for articles, and for the profile.
+  if (rest === "media" || rest.startsWith("media/")) {
+    const tooBig =
+      Number(context.request.headers.get("content-length")) >
+      MAX_IMAGE_BYTES + 64 * 1024;
+    if (method === "GET" && rest === "media")
+      return ownMedia(await next(), user.id);
+    // The library's folders are an editors' tool; an empty list keeps the
+    // picture picker working.
+    if (reading && rest === "media/folders")
+      return Response.json({ success: true, data: { items: [] } });
+    if (method === "POST" && rest === "media") {
+      if (tooBig)
+        return refuse(
+          `Pictures can be up to ${MAX_IMAGE_BYTES / 1024 / 1024} MB.`,
+        );
+      const file = (
+        await context.request
+          .clone()
+          .formData()
+          .catch(() => null)
+      )?.get("file");
+      if (!(file instanceof File)) return refuse("Send the picture as a file.");
+      const problem = imageProblem(file);
+      return problem ? refuse(problem) : next();
+    }
+    const item = /^media\/([^/]+)(?:\/(upload|confirm))?$/.exec(rest);
+    if (item && item[1] !== "folders" && item[1] !== "upload-url") {
+      if ((await mediaAuthor(item[1])) !== user.id)
+        return refuse("That is not one of your pictures.");
+      if (reading && !item[2]) return next();
+      if (item[2] && !tooBig) return next();
+    }
+    return refuse("Submitters can upload and see their own pictures only.");
+  }
 
   if (reading && /^revisions\/[^/]+$/.test(rest)) {
     const entry = await entryOfRevision(rest.split("/")[1]);

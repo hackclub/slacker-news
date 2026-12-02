@@ -351,3 +351,55 @@ export function reviewedCollections(value: unknown): string[] {
 export function dayOf(iso: string): string {
   return iso.slice(0, 10);
 }
+
+// Flows: where an unpublished article is on its way to the front page
+
+export const FLOW_STEPS = [
+  "Drafted",
+  "Submitted",
+  "Changes requested",
+  "Approved",
+  "Scheduled",
+  "Published",
+] as const;
+export type FlowStep = (typeof FLOW_STEPS)[number];
+
+/**
+ * The step an article is on. "Changes requested" is a detour: it is shown as
+ * done once it happened, and as the current step while the article is back
+ * with its author.
+ */
+export function flowStage(
+  review: Review | null,
+  item: { status: string; scheduledAt?: string | null },
+): FlowStep {
+  if (item.status === "published") return "Published";
+  if (item.status === "scheduled" || item.scheduledAt) return "Scheduled";
+  switch (review?.state) {
+    case "approved":
+      return "Approved";
+    case "changes_requested":
+      return "Changes requested";
+    case "in_review":
+      return "Submitted";
+    default:
+      return "Drafted";
+  }
+}
+
+/** "✓ Drafted → ✓ Submitted → ● Approved → ○ Scheduled → ○ Published" */
+export function flowLine(review: Review | null, stage: FlowStep): string {
+  const reached = FLOW_STEPS.indexOf(stage);
+  const askedChanges = review?.history.some(
+    (event) => event.action === "changes_requested",
+  );
+  return FLOW_STEPS.map((step, index) => {
+    // A detour nobody took is left out.
+    if (step === "Changes requested" && stage !== step && !askedChanges)
+      return null;
+    const mark = step === stage ? "●" : index < reached ? "✓" : "○";
+    return `${mark} ${step}`;
+  })
+    .filter(Boolean)
+    .join(" → ");
+}

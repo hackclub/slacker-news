@@ -1,0 +1,58 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import ColumnFeedCard from "../../components/ColumnFeedCard.astro";
+import { getAuthorPage, getSiteConfig } from "../../lib/content";
+
+export const prerender = false;
+
+const site = await getSiteConfig();
+const author = await getAuthorPage(Astro.params.slug ?? "", {
+  includeProtected: Boolean(Astro.locals.user),
+});
+if (!author) return Astro.rewrite("/404");
+const count = author.posts.length;
+---
+
+<BaseLayout
+  title={author.name}
+  siteTitle={site.title}
+  siteDescription={author.bio ?? site.description}
+>
+  <div class="archive-page author-page">
+    <div class="section-label">{author.name}</div>
+    <hr class="section-rule" />
+    {
+      author.picture && (
+        <img class="author-picture" src={author.picture} alt="" width="96" height="96" referrerpolicy="no-referrer" />
+      )
+    }
+    {author.bio && <p class="author-bio">{author.bio}</p>}
+    {
+      author.slackId && (
+        <p class="author-links">
+          <a
+            href={`https://hackclub.slack.com/team/${encodeURIComponent(author.slackId)}`}
+            target="_blank"
+            rel="noreferrer noopener"
+          >
+            On Slack
+          </a>
+        </p>
+      )
+    }
+    <div class="archive-list">
+      {
+        count === 0 ? (
+          <p>No published articles yet.</p>
+        ) : (
+          author.posts.map((post) => (
+            <ColumnFeedCard
+              item={{ kind: "post", post, date: post.date }}
+              variant="story"
+            />
+          ))
+        )
+      }
+    </div>
+  </div>
+</BaseLayout>

@@ -1,5 +1,16 @@
 import { describe, expect, test } from "bun:test";
-import { escape, link, mention, post, quote, say } from "./slack";
+import {
+  escape,
+  link,
+  mention,
+  parseVote,
+  pollBlocks,
+  pollOptions,
+  post,
+  quote,
+  say,
+  validSignature,
+} from "./slack";
 
 const article = { title: "Stardance <wraps> & up", url: "https://x.test/a|b" };
 
@@ -77,5 +88,85 @@ describe("post", () => {
       ),
     ).toBeUndefined();
     expect(reasons).toEqual(["not_in_channel", "Error: offline"]);
+  });
+});
+
+describe("polls", () => {
+  const poll = {
+    id: "p1",
+    title: "Tabs & spaces",
+    options: ["Tabs <3", "Spaces"],
+    votes: [3, 1],
+    url: "https://news.example/polls/tabs/",
+    endsAt: new Date("2026-12-05T12:00:00Z"),
+    closed: false,
+  };
+  test("options are the non-empty lines, at most ten", () => {
+    expect(pollOptions("a\n\n  b \r\nc")).toEqual(["a", "b", "c"]);
+    expect(
+      pollOptions(Array.from({ length: 12 }, (_, i) => `o${i}`).join("\n")),
+    ).toHaveLength(10);
+  });
+  test("each option has a vote button and its count", () => {
+    const blocks = pollBlocks(poll) as any[];
+    expect(blocks[1].text.text).toContain("Tabs &lt;3");
+    expect(blocks[1].text.text).toContain("3 votes (75%)");
+    expect(blocks[2].text.text).toContain("1 vote (25%)");
+    expect(blocks[1].accessory.value).toBe("p1:0");
+    expect(blocks[2].accessory.value).toBe("p1:1");
+    expect(blocks[0].text.text).toContain("Tabs &amp; spaces");
+  });
+  test("a closed poll has no buttons", () => {
+    const blocks = pollBlocks({ ...poll, closed: true }) as any[];
+    expect(blocks.some((block) => block.accessory)).toBe(false);
+    expect(JSON.stringify(blocks)).toContain("Closed. 4 votes.");
+  });
+  test("a vote button's value is read back", () => {
+    expect(parseVote("01ABC:3")).toEqual({ pollId: "01ABC", option: 3 });
+    expect(parseVote("nonsense")).toBeUndefined();
+    expect(parseVote("x:-1")).toBeUndefined();
+  });
+});
+
+describe("signatures", () => {
+  const secret = "8f742231b10e8888abcd99yyyzzz85a5";
+  const body = "payload=%7B%7D";
+  const now = 1_700_000_000_000;
+  const stamp = String(now / 1000);
+  async function sign(secret: string, stamp: string, body: string) {
+    const key = await crypto.subtle.importKey(
+      "raw",
+      new TextEncoder().encode(secret),
+      { name: "HMAC", hash: "SHA-256" },
+      false,
+      ["sign"],
+    );
+    const mac = await crypto.subtle.sign(
+      "HMAC",
+      key,
+      new TextEncoder().encode(`v0:${stamp}:${body}`),
+    );
+    return `v0=${[...new Uint8Array(mac)].map((b) => b.toString(16).padStart(2, "0")).join("")}`;
+  }
+  test("accepts Slack's signature", async () => {
+    const signature = await sign(secret, stamp, body);
+    expect(await validSignature(secret, stamp, signature, body, now)).toBe(
+      true,
+    );
+  });
+  test("refuses a wrong body, a wrong secret and an old request", async () => {
+    const signature = await sign(secret, stamp, body);
+    expect(await validSignature(secret, stamp, signature, "x", now)).toBe(
+      false,
+    );
+    expect(await validSignature("other", stamp, signature, body, now)).toBe(
+      false,
+    );
+    expect(
+      await validSignature(secret, stamp, signature, body, now + 400_000),
+    ).toBe(false);
+    expect(await validSignature(secret, null, signature, body, now)).toBe(
+      false,
+    );
   });
 });

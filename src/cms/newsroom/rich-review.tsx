@@ -36,7 +36,8 @@ import type { DocText } from "./doc-text";
 import type { ReviewComment } from "./review";
 
 const ROUTE = "/_emdash/api/plugins/newsroom/threads";
-const AUTHOR_ROLE = 30;
+/** Contributors, who are what new Hack Club sign-ins are, may comment. */
+const COMMENT_ROLE = 20;
 
 type Thread = ReviewComment & { id: string };
 type Answer = {
@@ -925,7 +926,7 @@ function Overlay(props: { store: Store }) {
     };
   }, [store]);
 
-  const allowed = (store.you?.role ?? 0) >= AUTHOR_ROLE;
+  const allowed = (store.you?.role ?? 0) >= COMMENT_ROLE;
   const active = store.shown().find((thread) => thread.id === store.active);
 
   let toolbar: ReactNode = null;

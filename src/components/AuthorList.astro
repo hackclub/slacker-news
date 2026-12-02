@@ -1,5 +1,6 @@
 ---
 import SlackMention from "./SlackMention.astro";
+import { authorHref } from "../lib/content";
 
 interface Props {
   authors: string | string[];
@@ -16,21 +17,23 @@ function normalizeHandle(handle: string): string {
 ---
 
 {
-  authorArray.map((author, index) => (
-    <>
-      {slackIds && slackIds[index] ? (
-        <SlackMention
-          name={normalizeHandle(author)}
-          id={slackIds[index]}
-        />
-      ) : (
-        normalizeHandle(author)
-      )}
-      {index < authorArray.length - 1 && (
-        <span>
-          {index === authorArray.length - 2 ? " & " : ", "}
-        </span>
-      )}
-    </>
-  ))
+  authorArray.map((author, index) => {
+    const href = authorHref(author);
+    return (
+      <>
+        {href ? (
+          <a href={href} class="author-link">
+            {normalizeHandle(author)}
+          </a>
+        ) : slackIds && slackIds[index] ? (
+          <SlackMention name={normalizeHandle(author)} id={slackIds[index]} />
+        ) : (
+          normalizeHandle(author)
+        )}
+        {index < authorArray.length - 1 && (
+          <span>{index === authorArray.length - 2 ? " & " : ", "}</span>
+        )}
+      </>
+    );
+  })
 }

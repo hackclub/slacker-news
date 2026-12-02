@@ -1,0 +1,49 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import PollCard from "../../components/PollCard.astro";
+import { getPolls, getSiteConfig } from "../../lib/content";
+import { cmsEnabled } from "#content-source";
+
+export const prerender = false;
+
+if (!cmsEnabled) return Astro.rewrite("/404");
+
+const site = await getSiteConfig();
+const polls = await getPolls();
+const open = polls.filter((poll) => poll.status === "open");
+const closed = polls.filter((poll) => poll.status === "closed");
+---
+
+<BaseLayout title="Polls" siteTitle={site.title} siteDescription={site.description}>
+  <div class="archive-page polls-page">
+    <div class="section-label">POLLS</div>
+    <hr class="section-rule" />
+    {polls.length === 0 && <p>No polls yet.</p>}
+    {
+      open.length > 0 && (
+        <div class="polls-list">
+          {open.map((poll) => (
+            <div class="front-block poll-block">
+              <PollCard poll={poll} compact />
+            </div>
+          ))}
+        </div>
+      )
+    }
+    {
+      closed.length > 0 && (
+        <>
+          <div class="section-label polls-closed-label">CLOSED</div>
+          <hr class="section-rule" />
+          <div class="polls-list">
+            {closed.map((poll) => (
+              <div class="front-block poll-block">
+                <PollCard poll={poll} compact />
+              </div>
+            ))}
+          </div>
+        </>
+      )
+    }
+  </div>
+</BaseLayout>

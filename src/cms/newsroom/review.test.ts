@@ -2,6 +2,8 @@ import { describe, expect, test } from "bun:test";
 import {
   approve,
   fingerprint,
+  flowLine,
+  flowStage,
   locate,
   newReview,
   noteEdit,
@@ -220,5 +222,36 @@ describe("fingerprints of rich text", () => {
     expect(await fingerprint({ body_rich: [link] }, ["body_rich"])).not.toBe(
       base,
     );
+  });
+});
+
+describe("flows", () => {
+  const draft = { status: "draft" };
+  test("an article without a review is drafted", () => {
+    expect(flowStage(null, draft)).toBe("Drafted");
+    expect(flowLine(null, "Drafted")).toBe(
+      "● Drafted → ○ Submitted → ○ Approved → ○ Scheduled → ○ Published",
+    );
+  });
+  test("follows the review state", () => {
+    expect(flowStage(inReview(), draft)).toBe("Submitted");
+    const returned = requestChanges(inReview(), editor, "no");
+    expect(flowStage(returned, draft)).toBe("Changes requested");
+  });
+  test("scheduled and published win over the review", () => {
+    const review = inReview();
+    expect(flowStage(review, { status: "scheduled" })).toBe("Scheduled");
+    expect(
+      flowStage(review, { status: "draft", scheduledAt: "2026-12-01" }),
+    ).toBe("Scheduled");
+    expect(flowStage(review, { status: "published" })).toBe("Published");
+  });
+  test("shows the changes detour only when it happened", () => {
+    const returned = requestChanges(inReview(), editor, "no");
+    expect(flowLine(returned, "Changes requested")).toContain(
+      "● Changes requested",
+    );
+    const line = flowLine(returned, "Approved");
+    expect(line).toContain("✓ Changes requested → ● Approved");
   });
 });

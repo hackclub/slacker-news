@@ -8,11 +8,16 @@
  *  - rich-review: comments, suggested edits and Slack mentions in the
  *    rich-text editor.
  *  - submitter-ui: takes editors-only pages and buttons off a submitter's screen.
+ *  - profile-page: the Profile page, as React, because it uploads a picture.
  *  - sidebar: the "Links and visibility" section and the fields it holds.
  */
 import "./rich-review";
 import "./submitter-ui";
+import { profilePages } from "./profile-page";
 import { SidebarSlots, sidebarWidgets } from "./sidebar";
+
+/** Pages that are React, not blocks: the Profile page takes a file. */
+export const pages = profilePages;
 
 /** Field widgets, by name. */
 export const fields = { ...sidebarWidgets };

@@ -184,7 +184,7 @@ const contentSource = (name) =>
   );
 
 async function emdashIntegrations() {
-  const [{ default: react }, { default: emdash, local }, { sqlite }] =
+  const [{ default: react }, { default: emdash }, { sqlite }] =
     await Promise.all([
       import("@astrojs/react"),
       import("emdash/astro"),
@@ -197,10 +197,18 @@ async function emdashIntegrations() {
     react(),
     emdash({
       database: sqlite({ url: `file:${dataDir}/emdash.db` }),
-      storage: local({
-        directory: `${dataDir}/uploads`,
-        baseUrl: "/_emdash/api/media/file",
-      }),
+      // Uploads (article images, profile pictures) go to an S3-compatible
+      // bucket, Cloudflare R2 in production, when S3_ENDPOINT is set when the
+      // server starts, and to the local volume otherwise. See src/cms/storage.ts.
+      storage: {
+        entrypoint: fileURLToPath(
+          new URL("./src/cms/storage.ts", import.meta.url),
+        ),
+        config: {
+          directory: `${dataDir}/uploads`,
+          baseUrl: "/_emdash/api/media/file",
+        },
+      },
       // Sandboxed plugins run in a local workerd child process, the
       // open-source Workers runtime. Nothing is hosted on Cloudflare.
       sandboxRunner: "@emdash-cms/sandbox-workerd/sandbox",
@@ -234,6 +242,9 @@ async function emdashIntegrations() {
 export default defineConfig({
   site: "https://news.hackclub.com",
   output: "server",
+  // Astro's origin check is done in src/middleware.ts instead, which leaves
+  // out the one route Slack posts to (/api/slack/interactions).
+  security: { checkOrigin: false },
   adapter: process.env.VERCEL ? vercel() : node({ mode: "standalone" }),
   server: { port: 4000 },
   markdown: {
@@ -253,6 +264,13 @@ export default defineConfig({
         "#live-loader": contentSource(useEmDash ? "live-emdash" : "live-none"),
         // The rules for submitters need EmDash, so the file-based site gets
         // a stand-in.
+        // So do the votes of Slack polls.
+        "#poll-votes": fileURLToPath(
+          new URL(
+            `./src/cms/newsroom/${useEmDash ? "poll-votes" : "poll-votes-none"}.ts`,
+            import.meta.url,
+          ),
+        ),
         "#submitter-gate": fileURLToPath(
           new URL(
             `./src/cms/newsroom/${useEmDash ? "submitters" : "submitters-none"}.ts`,

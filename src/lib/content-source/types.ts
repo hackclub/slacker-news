@@ -51,5 +51,25 @@ export type SiteSettingsData = {
 export type Person = {
   name: string;
   slackId?: string;
+  bio?: string;
+  /** The person's own picture, uploaded in the CMS. */
+  picture?: string;
   roles?: string[];
+};
+
+/** A poll, as the CMS has it. */
+export type PollData = {
+  /** The address after /polls/. */
+  slug: string;
+  title: string;
+  description?: string;
+  options: string[];
+  startsAt: Date;
+  endsAt: Date;
+  /** Which Slack channel it was posted to. */
+  channel: "news" | "meta";
+  /** The poll's message in Slack, once it has been posted. */
+  slackUrl?: string;
+  /** Votes for each option so far, from the poll in Slack. */
+  votes?: number[];
 };

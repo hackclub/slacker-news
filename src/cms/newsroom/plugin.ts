@@ -20,11 +20,15 @@ import { portableTextBlocks } from "../rich/blocks.mjs";
 import { portableTextToPlain } from "../rich/plain";
 import { readHits, searchUrl } from "../rich/slack-search";
 import type { SlackKind } from "../rich/slack-search";
+import type { PollRecord } from "./poll-votes";
 import { findAnchor, type Anchor } from "./anchors";
 import {
   approve,
   dayOf,
+  FLOW_STEPS,
   fingerprint,
+  flowLine,
+  flowStage,
   newReview,
   noteEdit,
   policyFrom,
@@ -35,14 +39,19 @@ import {
   RuleError,
   submit,
   type Actor,
+  type FlowStep,
   type Policy,
   type Review,
   type ReviewComment,
   type ReviewEvent,
 } from "./review";
 import {
+  pollBlocks,
+  pollOptions,
+  pollSummary,
   post,
   say as slackSay,
+  update as slackUpdate,
   whoAmI,
   type Article,
   type Person,
@@ -756,7 +765,7 @@ async function threads(ctx: Ctx) {
     );
   };
 
-  if (actor.role < ROLE.AUTHOR)
+  if (actor.role < ROLE.CONTRIBUTOR)
     return fail("You cannot comment on this article.");
 
   const stored = async () => {
@@ -1105,6 +1114,71 @@ async function openReviews(ctx: Ctx, state: Review["state"]): Promise<Row[]> {
   return rows;
 }
 
+// ---------------------------------------------------------------------------
+// Flows: where each unpublished article is on its way to the front page
+// ---------------------------------------------------------------------------
+
+async function flowTable(ctx: Ctx) {
+  const { collections } = await rules(ctx);
+  const lines: {
+    at: string;
+    title: string;
+    stage: FlowStep;
+    flow: string;
+    open: unknown;
+  }[] = [];
+  for (const collection of collections) {
+    const { items } = await ctx.content.list(collection, {
+      limit: 200,
+      orderBy: { updatedAt: "desc" },
+    });
+    for (const item of items as {
+      id: string;
+      slug: string | null;
+      data: Record<string, unknown>;
+      status: string;
+      scheduledAt?: string | null;
+      updatedAt?: string;
+    }[]) {
+      if (item.status === "published") continue;
+      const review = (await ctx.storage.reviews.get(item.id)) as Review | null;
+      if (review) review.approvals ??= [];
+      const stage = flowStage(review, item);
+      lines.push({
+        at: item.updatedAt ?? "",
+        title: String(item.data.title ?? item.slug ?? "Untitled"),
+        stage,
+        flow: flowLine(review, stage),
+        open: {
+          type: "link",
+          label: "Open",
+          appearance: "secondary",
+          target: { kind: "content", collection, id: item.id },
+        },
+      });
+    }
+  }
+  // The articles furthest along come first.
+  lines.sort(
+    (a, b) =>
+      FLOW_STEPS.indexOf(b.stage) - FLOW_STEPS.indexOf(a.stage) ||
+      b.at.localeCompare(a.at),
+  );
+  return {
+    type: "table",
+    columns: [
+      { key: "title", label: "Article" },
+      { key: "stage", label: "Stage", format: "badge" },
+      { key: "flow", label: "Flow" },
+      { key: "at", label: "Edited", format: "relative_time" },
+      { key: "open", label: "", format: "element" },
+    ],
+    rows: lines,
+    page_action_id: "queue-page",
+    empty_text: "No article is on its way to publication.",
+  };
+}
+
 async function queue(ctx: Ctx) {
   const actor = who(ctx);
   const { policy } = await rules(ctx);
@@ -1144,6 +1218,7 @@ async function queue(ctx: Ctx) {
       {
         type: "tab",
         panels: [
+          { label: "All articles", blocks: [await flowTable(ctx)] },
           tab(
             "Waiting for you",
             forMe,
@@ -1696,6 +1771,323 @@ async function frontPage(ctx: Ctx) {
     : { blocks };
 }
 
+// ---------------------------------------------------------------------------
+// Polls
+//
+// A published poll is posted to Slack when it opens, as a message with a
+// button for each option, and the message is replaced by its final count when
+// the poll closes. Publishing posts it if it is already open; a task that runs
+// every few minutes does the rest, so a poll published ahead of time goes up at
+// its start. Clicks reach the site, not this plugin: see poll-votes.ts and
+// src/pages/api/slack/interactions.ts, which also keep the votes.
+// ---------------------------------------------------------------------------
+
+/** The channel ID set for #news or #meta, in the settings or the environment. */
+async function pollChannel(
+  ctx: Ctx,
+  which: string,
+): Promise<string | undefined> {
+  const meta = which === "meta";
+  const set = await ctx.settings
+    .get(meta ? "pollMetaChannel" : "pollNewsChannel")
+    .catch(() => undefined);
+  const fallback = meta
+    ? process.env.NEWSROOM_POLL_META_CHANNEL
+    : process.env.NEWSROOM_POLL_NEWS_CHANNEL;
+  return (
+    (typeof set === "string" ? set.trim() : "") || fallback?.trim() || undefined
+  );
+}
+
+/** Posts the polls that have opened, and closes the ones that have ended. */
+async function runPolls(ctx: Ctx) {
+  try {
+    const config = await slackConfig(ctx);
+    if (!config.token) return;
+    const fetcher = (url: string, init?: RequestInit) =>
+      ctx.http.fetch(url, init);
+    const { tally } = await import("./poll-votes");
+    const now = new Date();
+    const { items } = await ctx.content.list("polls", { limit: 100 });
+    for (const item of items as {
+      id: string;
+      slug: string | null;
+      status: string;
+      data: Record<string, unknown>;
+    }[]) {
+      if (item.status !== "published" || !item.slug) continue;
+      const options = pollOptions(String(item.data.options ?? ""));
+      const opens = new Date(String(item.data.starts_at));
+      const closes = new Date(String(item.data.ends_at));
+      if (
+        options.length < 2 ||
+        Number.isNaN(opens.getTime()) ||
+        Number.isNaN(closes.getTime())
+      )
+        continue;
+      const record = (await ctx.storage.polls.get(
+        item.id,
+      )) as PollRecord | null;
+      const message = (votes: number[], closed: boolean, url: string) => ({
+        text: pollSummary(String(item.data.title ?? item.slug)),
+        blocks: pollBlocks({
+          id: item.id,
+          title: String(item.data.title ?? item.slug),
+          description: String(item.data.description ?? ""),
+          options,
+          votes,
+          url,
+          endsAt: closes,
+          closed,
+        }),
+      });
+
+      if (!record) {
+        // A poll that ended before anyone posted it is not worth posting.
+        if (opens > now || closes <= now) continue;
+        const channel = await pollChannel(ctx, String(item.data.slack_channel));
+        if (!channel) {
+          ctx.log.warn("No Slack channel is set for polls", {
+            poll: item.slug,
+          });
+          continue;
+        }
+        const url = ctx.url(`/polls/${item.slug}/`);
+        const sent = await slackPost(ctx, config.token, {
+          channel,
+          ...message(
+            options.map(() => 0),
+            false,
+            url,
+          ),
+        });
+        if (!sent) continue;
+        await ctx.storage.polls.put(item.id, {
+          id: item.id,
+          slug: item.slug,
+          channel: sent.channel,
+          ts: sent.ts,
+          url,
+        } satisfies PollRecord);
+      } else if (!record.closed && closes <= now) {
+        const sent = { channel: record.channel, ts: record.ts };
+        const done = await slackUpdate(
+          fetcher,
+          config.token,
+          sent,
+          message(await tally(item.id, options.length), true, record.url),
+          (reason) => ctx.log.warn("Slack refused the closed poll", { reason }),
+        );
+        if (done)
+          await ctx.storage.polls.put(item.id, { ...record, closed: true });
+      }
+    }
+  } catch (error) {
+    ctx.log.warn("Could not run the polls", { error: String(error) });
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Profile
+//
+// Anyone signed in may change their own display name, bio and picture on the
+// Profile page (profile-page.tsx), which the admin shows beside their comments
+// and in collaborator lists, and the site on their author page. Bylines on
+// articles are editors' to set, so nothing here touches them beyond the bio.
+// The picture is one they upload (to the same bucket as article images), or
+// their Slack picture, which Cachet serves from the Slack ID kept at sign-in.
+// ---------------------------------------------------------------------------
+
+const NAME_MAX = 60;
+
+function slackPicture(slackId: string): string {
+  return `https://cachet.hackclub.com/users/${encodeURIComponent(slackId)}/r`;
+}
+
+/** The people's own row in EmDash's users table; the plugin API only reads. */
+async function saveProfile(
+  userId: string,
+  change: { name?: string; avatarUrl?: string | null },
+) {
+  const { getDb } = await import("emdash/runtime");
+  const { sql } = await import("kysely");
+  const db = await getDb();
+  if (change.name !== undefined)
+    await sql`update users set name = ${change.name}, updated_at = ${new Date().toISOString()} where id = ${userId}`.execute(
+      db,
+    );
+  if (change.avatarUrl !== undefined)
+    await sql`update users set avatar_url = ${change.avatarUrl}, updated_at = ${new Date().toISOString()} where id = ${userId}`.execute(
+      db,
+    );
+}
+
+const BIO_MAX = 600;
+
+function slugOf(name: string): string {
+  return (
+    name
+      .normalize("NFKD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "") || "author"
+  );
+}
+
+/**
+ * The byline that credits this person, and the bio on it. The author page
+ * shows the bio. A person with no byline gets one when they first write a bio,
+ * under the name they have now; their name here changes afterwards without
+ * moving their credits.
+ */
+async function bylineOf(userId: string) {
+  const { getDb } = await import("emdash/runtime");
+  const { sql } = await import("kysely");
+  const db = await getDb();
+  const found = await sql<{ id: string; bio: string | null }>`
+    select id, bio from _emdash_bylines where user_id = ${userId}
+     order by created_at limit 1
+  `.execute(db);
+  return { db, sql, byline: found.rows[0] };
+}
+
+async function readBio(userId: string): Promise<string> {
+  return (await bylineOf(userId)).byline?.bio ?? "";
+}
+
+async function saveBio(userId: string, name: string, bio: string) {
+  const { db, sql, byline } = await bylineOf(userId);
+  const now = new Date().toISOString();
+  const value = bio || null;
+  if (byline) {
+    await sql`update _emdash_bylines set bio = ${value}, updated_at = ${now} where id = ${byline.id}`.execute(
+      db,
+    );
+    return;
+  }
+  if (!value) return;
+  const base = slugOf(name);
+  const taken = await sql<{ slug: string }>`
+    select slug from _emdash_bylines where slug = ${base} or slug like ${`${base}-%`}
+  `.execute(db);
+  const used = new Set(taken.rows.map((row) => row.slug));
+  let slug = base;
+  for (let n = 2; used.has(slug); n++) slug = `${base}-${n}`;
+  const id = crypto.randomUUID();
+  await sql`
+    insert into _emdash_bylines
+      (id, slug, display_name, bio, user_id, is_guest, created_at, updated_at, translation_group)
+    values (${id}, ${slug}, ${name}, ${value}, ${userId}, 0, ${now}, ${now}, ${id})
+  `.execute(db);
+}
+
+/** What the profile page shows. */
+async function profileOf(ctx: Ctx, userId: string) {
+  // The plugin's own user lookup has no picture, so this reads the row.
+  const { getDb } = await import("emdash/runtime");
+  const { sql } = await import("kysely");
+  const [row, known, bio] = await Promise.all([
+    getDb().then((db) =>
+      sql<{ name: string | null; avatar_url: string | null }>`
+        select name, avatar_url from users where id = ${userId}
+      `
+        .execute(db)
+        .then((found) => found.rows[0]),
+    ),
+    ctx.storage.slackIds.get(userId),
+    readBio(userId),
+  ]);
+  return {
+    name: String(row?.name ?? ""),
+    bio,
+    picture: row?.avatar_url ?? null,
+    slackPicture: (known as { slackId?: string } | null)?.slackId
+      ? slackPicture((known as { slackId: string }).slackId)
+      : null,
+  };
+}
+
+/** Where EmDash serves an uploaded file from. */
+const MEDIA_URL = /^\/_emdash\/api\/media\/file\/[\w.-]+$/;
+
+/**
+ * The profile page's own route (src/cms/newsroom/profile-page.tsx). Everything
+ * it changes is the signed-in person's own: their name and picture in the
+ * users table, and the bio on their byline.
+ *
+ * A picture is either their Slack picture or one they uploaded, which becomes
+ * theirs only if they uploaded it (the media row names who did).
+ */
+async function profile(ctx: Ctx) {
+  const actor = who(ctx);
+  const input = (ctx.input ?? {}) as {
+    op?: string;
+    name?: unknown;
+    bio?: unknown;
+    mediaId?: unknown;
+  };
+  const fail = (error: string) => ({ ok: false, error });
+
+  if (input.op === "save") {
+    const name = String(input.name ?? "")
+      .replace(/\s+/g, " ")
+      .trim();
+    // Line breaks stay in a bio, but not runs of blank lines.
+    const bio = String(input.bio ?? "")
+      .replace(/\r\n?/g, "\n")
+      .replace(/[ \t]+/g, " ")
+      .replace(/\n{3,}/g, "\n\n")
+      .trim();
+    if (!name) return fail("Type a name.");
+    if (name.length > NAME_MAX)
+      return fail(`Keep the name to ${NAME_MAX} characters.`);
+    if (bio.length > BIO_MAX)
+      return fail(`Keep the bio to ${BIO_MAX} characters.`);
+    await saveProfile(actor.id, { name });
+    await saveBio(actor.id, name, bio);
+  } else if (input.op === "slack") {
+    const known = (await ctx.storage.slackIds.get(actor.id)) as {
+      slackId?: string;
+    } | null;
+    if (!known?.slackId)
+      return fail("Your Slack ID is unknown. Sign out and in again.");
+    await saveProfile(actor.id, { avatarUrl: slackPicture(known.slackId) });
+  } else if (input.op === "clear") {
+    await saveProfile(actor.id, { avatarUrl: null });
+  } else if (input.op === "upload") {
+    const url = await ownUpload(String(input.mediaId ?? ""), actor.id);
+    if (!url) return fail("That picture is not one you uploaded.");
+    await saveProfile(actor.id, { avatarUrl: url });
+  } else if (input.op !== "get") {
+    return fail("Unknown request.");
+  }
+  return { ok: true, profile: await profileOf(ctx, actor.id) };
+}
+
+/** The address of a picture this person uploaded, if the media row is theirs. */
+async function ownUpload(
+  mediaId: string,
+  userId: string,
+): Promise<string | undefined> {
+  const { getDb } = await import("emdash/runtime");
+  const { sql } = await import("kysely");
+  const found = await sql<{
+    storage_key: string;
+    mime_type: string;
+    author_id: string | null;
+    status: string;
+  }>`
+    select storage_key, mime_type, author_id, status from media where id = ${mediaId}
+  `.execute(await getDb());
+  const row = found.rows[0];
+  if (!row || row.author_id !== userId || row.status !== "ready") return;
+  if (!row.mime_type.startsWith("image/") || row.mime_type.includes("svg"))
+    return;
+  const url = `/_emdash/api/media/file/${row.storage_key}`;
+  return MEDIA_URL.test(url) ? url : undefined;
+}
+
 async function admin(ctx: Ctx) {
   const { page } = ctx.input as { page?: string };
   if (page === "/shared") return shared(ctx);
@@ -1756,6 +2148,10 @@ export function createPlugin() {
       slack: { indexes: [] },
       // Each person's Slack ID, written when they sign in with Hack Club.
       slackIds: { indexes: [] },
+      // Where each poll was posted in Slack, and its votes once it closed.
+      polls: { indexes: [] },
+      // One row for each person's vote in a poll, written by the site.
+      pollVotes: { indexes: [] },
     },
     admin: {
       settingsSchema: {
@@ -1820,6 +2216,18 @@ export function createPlugin() {
             "Post each step of a review to the channel, under the article's message: sent for review, changes requested, approvals, published.",
           default: true,
         },
+        pollNewsChannel: {
+          type: "string",
+          label: "Polls: #news channel",
+          description:
+            "The ID of #news, such as C0123ABCDEF. Polls set to News are posted here. Empty uses NEWSROOM_POLL_NEWS_CHANNEL. The app's Interactivity Request URL must be the site's /api/slack/interactions, and the server needs SLACK_SIGNING_SECRET.",
+        },
+        pollMetaChannel: {
+          type: "string",
+          label: "Polls: #meta channel",
+          description:
+            "The ID of #meta. Polls set to Meta are posted here. Empty uses NEWSROOM_POLL_META_CHANNEL.",
+        },
         slackDirect: {
           type: "boolean",
           label: "Slack: direct messages",
@@ -1832,6 +2240,7 @@ export function createPlugin() {
         { path: "/queue", label: "Review queue", icon: "inbox" },
         { path: "/calendar", label: "Calendar", icon: "calendar" },
         { path: "/shared", label: "Shared with me", icon: "users" },
+        { path: "/profile", label: "Profile", icon: "user" },
         { path: "/slack", label: "Slack", icon: "bell" },
         { path: "/front-page", label: "Front page", icon: "newspaper" },
       ],
@@ -1900,23 +2309,33 @@ export function createPlugin() {
       ],
     },
     routes: {
-      // Authors and up may comment and submit. EmDash does not let
-      // contributors use editor buttons on their drafts.
+      // Anyone who may write a draft may comment, suggest and submit, on the
+      // articles they own or were added to (levelOn checks that). New Hack Club
+      // sign-ins are Contributors, so this must not ask for more.
       panel: { permission: "content:read_drafts", handler: panel },
       // The text editor's comments and suggestions (see admin.tsx).
-      threads: { permission: "content:edit_own", handler: threads },
+      threads: { permission: "content:create", handler: threads },
       // Lookups for the Slack user and channel insert forms.
-      slack: { permission: "content:edit_own", handler: slackSearch },
+      slack: { permission: "content:create", handler: slackSearch },
       submit: { permission: "content:create", handler: submitAction },
       // Editors and up decide, and read the queue and calendar.
       approve: { permission: "content:publish_any", handler: approveAction },
       people: { permission: "content:read_drafts", handler: people },
       // Each page checks who is asking: "Shared with me" is for everyone.
       admin: { permission: "content:create", handler: admin },
+      // The profile page: anyone signed in who may write a draft.
+      profile: { permission: "content:create", handler: profile },
     },
     hooks: {
       "plugin:activate": async (_event, ctx) => {
         await retireExpiry(ctx);
+        // Posts polls when they open, and closes them when they end.
+        await ctx.cron?.schedule("polls", { schedule: "*/10 * * * *" });
+      },
+      cron: {
+        handler: async (event, ctx) => {
+          if (event.name === "polls") await runPolls(ctx);
+        },
       },
       // A submitter's save is cut down to what a submitter may set.
       "content:beforeSave": {
@@ -1967,6 +2386,7 @@ export function createPlugin() {
       },
       "content:afterPublish": {
         handler: async (event, ctx) => {
+          if (event.collection === "polls") return runPolls(ctx);
           if (!PANEL_COLLECTIONS.includes(event.collection)) return;
           const id = String(event.content.id ?? "");
           if (!id) return;

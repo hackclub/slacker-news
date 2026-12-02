@@ -6,10 +6,13 @@ import {
 } from "emdash";
 import { getDb } from "emdash/runtime";
 import { sql } from "kysely";
+import { allVotes } from "../../cms/newsroom/poll-votes";
+import { pollOptions } from "../../cms/newsroom/slack";
 import { portableTextToMdx } from "../../cms/rich/to-mdx";
 import { renderMdx, renderSlackText } from "../mdx-runtime";
 import type {
   ChangelogData,
+  PollData,
   PageData,
   Person,
   PostData,
@@ -199,14 +202,27 @@ export async function loadPage(
  * Everyone with a byline, with the Slack ID and roles kept on it. Nothing in
  * EmDash's site API lists bylines, so this reads them from the database.
  */
+/**
+ * A picture the person uploaded here, which the site serves itself. Anything
+ * else (their Slack picture comes from Cachet, by their Slack ID) is not kept.
+ */
+function ownPicture(url: string | null): string | undefined {
+  return url && /^\/_emdash\/api\/media\/file\/[\w.-]+$/.test(url)
+    ? url
+    : undefined;
+}
+
 export async function loadPeople(): Promise<Person[] | undefined> {
   const { rows } = await sql<{
     display_name: string;
+    bio: string | null;
+    avatar_url: string | null;
     slack_id: string | null;
     roles: string | null;
   }>`
-    select b.display_name, s.value as slack_id, r.value as roles
+    select b.display_name, b.bio, u.avatar_url, s.value as slack_id, r.value as roles
       from _emdash_bylines b
+      left join users u on u.id = b.user_id
       left join _emdash_byline_fields sf on sf.slug = 'slack_id'
       left join _emdash_byline_field_values s
         on s.byline_id = b.id and s.field_id = sf.id
@@ -227,6 +243,8 @@ export async function loadPeople(): Promise<Person[] | undefined> {
   };
   return rows.map((row) => ({
     name: row.display_name,
+    bio: text(row.bio),
+    picture: ownPicture(row.avatar_url),
     slackId: stored(row.slack_id),
     roles: (stored(row.roles) ?? "")
       .split(",")
@@ -249,4 +267,74 @@ export async function loadSiteSettings(): Promise<SiteSettingsData> {
     description: text(settings.tagline),
     headlineOverride: text(headline) ?? null,
   };
+}
+
+/**
+ * Published polls. The newsroom plugin remembers where it posted each one in
+ * Slack (`polls` in its storage, with the poll's slug); that is the link to
+ * the message.
+ */
+export async function loadPolls(): Promise<PollData[]> {
+  const [entries, posted, voted] = await Promise.all([
+    loadAll("polls"),
+    sql<{
+      id: string;
+      channel: string | null;
+      ts: string | null;
+      slug: string | null;
+    }>`
+      select json_extract(data, '$.id') as id,
+             json_extract(data, '$.channel') as channel,
+             json_extract(data, '$.ts') as ts,
+             json_extract(data, '$.slug') as slug
+        from _plugin_storage
+       where plugin_id = 'newsroom' and collection = 'polls'
+    `
+      .execute(await getDb())
+      .then((result) => result.rows),
+    allVotes(),
+  ]);
+  const messages = new Map(
+    posted.flatMap((row) =>
+      row.slug && row.channel && row.ts
+        ? [
+            [
+              row.slug,
+              {
+                id: row.id,
+                url: `https://hackclub.slack.com/archives/${encodeURIComponent(row.channel)}/p${row.ts.replace(".", "")}`,
+              },
+            ] as const,
+          ]
+        : [],
+    ),
+  );
+  return entries.flatMap(({ id: slug, data }) => {
+    const options = pollOptions(text(data.options) ?? "");
+    const startsAt = new Date(String(data.starts_at));
+    const endsAt = new Date(String(data.ends_at));
+    // A poll that cannot be shown is left out, not an error for the whole site.
+    if (
+      options.length < 2 ||
+      Number.isNaN(startsAt.getTime()) ||
+      Number.isNaN(endsAt.getTime())
+    ) {
+      console.warn(`CMS poll "${slug}" is incomplete, so it is not shown.`);
+      return [];
+    }
+    const message = messages.get(slug);
+    // The votes are the ones cast in Slack; a poll never posted has none.
+    const counts = message ? (voted.get(message.id) ?? []) : undefined;
+    return {
+      slug,
+      title: text(data.title) ?? slug,
+      description: text(data.description),
+      options,
+      startsAt,
+      endsAt,
+      channel: data.slack_channel === "meta" ? "meta" : "news",
+      slackUrl: message?.url,
+      votes: counts && options.map((_, index) => counts[index] ?? 0),
+    };
+  });
 }

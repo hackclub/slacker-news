@@ -24,6 +24,8 @@
     "@astrojs/react": "^6.0.6",
     "@astrojs/rss": "^4.0.19",
     "@astrojs/vercel": "^10.0.8",
+    "@aws-sdk/client-s3": "^3.1183.0",
+    "@aws-sdk/s3-request-presigner": "^3.1183.0",
     "@chenglou/pretext": "^0.0.7",
     "@cloudflare/kumo": "2.15.0",
     "@emdash-cms/sandbox-workerd": "0.9.7",

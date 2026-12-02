@@ -1,5 +1,6 @@
 import { getCollection, getEntry, render } from "astro:content";
 import type {
+  PollData,
   ChangelogData,
   PageData,
   Person,
@@ -54,4 +55,9 @@ export async function loadSiteSettings(): Promise<
   SiteSettingsData | undefined
 > {
   return undefined;
+}
+
+/** Polls are set up in the CMS. */
+export async function loadPolls(): Promise<PollData[]> {
+  return [];
 }

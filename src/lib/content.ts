@@ -3,12 +3,14 @@ import {
   loadChangelogs,
   loadPage,
   loadPeople,
+  loadPolls,
   loadPosts,
   loadSiteSettings,
 } from "#content-source";
 import type {
   ChangelogData,
   PageData,
+  PollData,
   PostData,
   SourceEntry,
 } from "./content-source/types";
@@ -89,6 +91,10 @@ export type AcknowledgementRole = "editor" | "technical" | "content";
 export type Acknowledgement = {
   name: string;
   slackId?: string;
+  /** From the person's byline in the CMS. */
+  bio?: string;
+  /** A picture they uploaded in the CMS. */
+  picture?: string;
   roles?: AcknowledgementRole[];
 };
 
@@ -629,3 +635,116 @@ export async function getPageEntry(
 }
 
 export { truncateWords };
+
+// ---------------------------------------------------------------------------
+// Author pages
+// ---------------------------------------------------------------------------
+
+const SLACK_ID = /^<?@?[UW][A-Z0-9]{6,}(?:\|[^>]*)?>?$/;
+
+/** The address of an author's page, from the name an article credits. */
+export function authorSlug(name: string): string {
+  return normalizeHandle(name)
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+}
+
+/**
+ * Where a credited name links to, or nothing when it cannot: an article from
+ * Slack may name its author by Slack ID alone, which has no page.
+ */
+export function authorHref(name: string): string | undefined {
+  if (SLACK_ID.test(name.trim())) return undefined;
+  const slug = authorSlug(name);
+  return slug ? `/authors/${slug}/` : undefined;
+}
+
+function creditedNames(post: Post): string[] {
+  const bylines = Array.isArray(post.author)
+    ? post.author
+    : post.author
+      ? [post.author]
+      : [];
+  return bylines.flatMap(splitAuthors);
+}
+
+export type AuthorPage = {
+  name: string;
+  bio?: string;
+  /** Their uploaded picture, else their Slack picture. */
+  picture?: string;
+  slackId?: string;
+  /** Posts the author wrote or co-wrote, newest first. */
+  posts: Post[];
+};
+
+/**
+ * Everything an author's page shows. Posts are found by credited name, so a
+ * post with several authors is on each of their pages. Members-only posts are
+ * left out unless the reader is signed in.
+ */
+export async function getAuthorPage(
+  slug: string,
+  { includeProtected = false }: { includeProtected?: boolean } = {},
+): Promise<AuthorPage | undefined> {
+  const posts: Post[] = [];
+  let name: string | undefined;
+  for (const post of await getPosts({ includeProtected })) {
+    const credited = creditedNames(post).find(
+      (author) => authorSlug(author) === slug,
+    );
+    if (!credited) continue;
+    name ??= credited;
+    posts.push(post);
+  }
+  const person = (await getAcknowledgements()).find(
+    (candidate) => authorSlug(candidate.name) === slug,
+  );
+  // Someone with a bio but no article yet still has a page.
+  if (!name && !person?.bio) return undefined;
+  return {
+    name: normalizeWhitespace(
+      (person?.name ?? name ?? slug).replace(/^@+/, ""),
+    ),
+    bio: person?.bio,
+    picture:
+      person?.picture ??
+      (person?.slackId
+        ? `https://cachet.hackclub.com/users/${encodeURIComponent(person.slackId)}/r`
+        : undefined),
+    slackId: person?.slackId,
+    posts,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Polls
+// ---------------------------------------------------------------------------
+
+export type Poll = PollData & { status: "open" | "closed" };
+
+/**
+ * Polls that have opened, newest first. A poll that has not opened yet is
+ * not shown, and neither is any poll without the CMS.
+ */
+export async function getPolls(now = new Date()): Promise<Poll[]> {
+  return (await loadPolls())
+    .filter((poll) => poll.startsAt <= now)
+    .map((poll) => ({
+      ...poll,
+      status: poll.endsAt > now ? ("open" as const) : ("closed" as const),
+    }))
+    .sort((a, b) => b.startsAt.getTime() - a.startsAt.getTime());
+}
+
+export async function getPoll(slug: string): Promise<Poll | undefined> {
+  return (await getPolls()).find((poll) => poll.slug === slug);
+}
+
+/** The most recent poll, if it is still open. */
+export async function getCurrentPoll(): Promise<Poll | undefined> {
+  const [latest] = await getPolls();
+  return latest?.status === "open" ? latest : undefined;
+}
