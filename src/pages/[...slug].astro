@@ -3,7 +3,10 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 import { bylineTransitionName, excerptTransitionName, readingTimeTransitionName, titleTransitionName } from "../lib/transitions";
 import AuthorList from "../components/AuthorList.astro";
 import SubmitFollowUp from "../components/SubmitFollowUp.astro";
-import { formatStoryDate, getPosts, getChangelogEntries, getSiteConfig, linkedStories } from "../lib/content";
+import Comments from "../components/Comments.astro";
+import CommentsSkeleton from "../components/CommentsSkeleton.astro";
+import CommentsHash from "../components/CommentsHash.astro";
+import { formatStoryDate, getPosts, getChangelogEntries, getSiteConfig, linkedStories, type LongChangelogEntry } from "../lib/content";
 import Byline from "../components/Byline.astro";
 import { render } from "astro:content";
 
@@ -150,6 +153,11 @@ const followUpsLinks = linkedStories(post.followUps?.map((ref) => ref.slug), all
     </div>
 
     <SubmitFollowUp />
+
+    <Comments articleKey={post.url} server:defer>
+      <CommentsSkeleton slot="fallback" />
+    </Comments>
+    <CommentsHash />
 
     <footer class="story-footer">
       <a href="/">&larr; Back to front page</a>

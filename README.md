@@ -63,7 +63,7 @@ import SlackChannel from "../../components/SlackChannel.astro";
 
 ## Development
 
-### Itallation
+### Installation
 
 Clone the repository and install dependencies:
 
