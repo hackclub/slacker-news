@@ -1,10 +1,13 @@
 ---
 import IndigestMetadata from "./IndigestMetadata.astro";
 import SlackRichText from "./SlackRichText.astro";
+import Byline from "./Byline.astro";
+import { excerptTransitionName, titleTransitionName } from "../lib/transitions";
 import { getSlackColumnData, getSlackColumns, firstMetadataValue } from "../lib/indigest";
 import PollCard from "./PollCard.astro";
 import { getCurrentPoll, getPosts } from "../lib/content";
 import type { IndigestMessage } from "../lib/indigest";
+import { editionNumbers } from "../lib/editions";
 interface Props {
   returnTo?: string;
   }
@@ -30,47 +33,65 @@ const protectedHomepageColumns = getSlackColumns().filter(
   (column) => column.homepage && column.authRequired && !Astro.locals.user
 );
 
+// A card's title: the message's own, else its edition for newsletter columns.
+function cardTitle(
+  column: { title: string; editionNumbers?: boolean; messages: IndigestMessage[] },
+  message: IndigestMessage,
+): string {
+  const edition = column.editionNumbers ? editionNumbers(column.messages).get(message.slackTs) : undefined;
+  return firstMetadataValue(message.metadata) ?? (edition ? `${column.title} #${edition}` : column.title);
+}
+
 function getMessagesPerRow(column: { homepageMessagesPerRow?: number }): number {
-  return Math.min(Math.max(Math.round(column.homepageMessagesPerRow ?? 4), 1), 8);
+  return Math.min(Math.max(Math.round(column.homepageMessagesPerRow ?? 4), 1), 4);
 }
 ---
 
 
   {currentPoll && !visibleHomepageColumns.some((column) => column.column === "classifieds") && (
-    <>
-      <aside class="front-block poll-block poll-block--home">
-        <div class="section-label">POLL</div>
-        <hr class="block-rule" />
+    <aside class="front-section poll-aside">
+      <header class="front-section-head">
+        <h2 class="front-section-title"><a href="/polls/">Poll</a></h2>
+        <a class="front-section-more" href="/polls/">All polls &rarr;</a>
+      </header>
+      <div class="front-section-body poll-box">
         <PollCard poll={currentPoll} compact />
-        <a href="/polls/" class="archive-link">All polls &rarr;</a>
-      </aside>
-      <hr class="section-rule" />
-    </>
+      </div>
+    </aside>
   )}
   {visibleHomepageColumns.map((column) => (
   <>
     <div class:list={["slack-column-with-aside", column.column === "classifieds" && currentPoll && "has-aside"]}>
-    <section class="slack-column-row">
+    <section class="front-section slack-column-row">
+      <header class="front-section-head">
+        <h2 class="front-section-title"><a href={`/slack/${encodeURIComponent(column.column)}/`}>{column.title}</a></h2>
+        {column.subtitle && <span class="front-section-note">{column.subtitle}</span>}
+        <a class="front-section-more" href={`/slack/${encodeURIComponent(column.column)}/`}>All {column.title} &rarr;</a>
+      </header>
       <div
-        class:list={["slack-column-row-items", `slack-column-row-items--${getMessagesPerRow(column)}`]}
-        style={`--slack-column-messages-per-row: ${getMessagesPerRow(column)}`}
+        class="front-section-body front-grid slack-column-row-items"
+        style={`--slack-columns: ${getMessagesPerRow(column)}`}
       >
         {column.messages.slice(0, column.homepageLimit ?? 5).map((message) => (
-          <article class="front-block slack-column-block">
+          <article class="slack-column-block">
             <a
               class="slack-column-card-link"
               href={`/slack/${encodeURIComponent(column.column)}/${encodeURIComponent(message.slackTs)}/`}
-              aria-label={`Read ${firstMetadataValue(message.metadata) ?? column.title}`}
+              aria-label={`Read ${cardTitle(column, message)}`}
             >Open message</a>
-            <h3 class="slack-column-card-title">
+            <h3
+              class="slack-column-card-title"
+              data-vt-title={titleTransitionName(`/slack/${encodeURIComponent(column.column)}/${encodeURIComponent(message.slackTs)}/`)}
+            >
               <a
                 class="slack-column-card-title-link"
                 href={`/slack/${encodeURIComponent(column.column)}/${encodeURIComponent(message.slackTs)}/`}
               >
-                {firstMetadataValue(message.metadata) ?? column.title}
+                {cardTitle(column, message)}
               </a>
+              {" "}<Byline slackUserId={message.userId} slackUserName={message.userName} href={`/slack/${encodeURIComponent(column.column)}/${encodeURIComponent(message.slackTs)}/`} />
             </h3>
-            <span><SlackRichText text={message.text} /></span>
+            <span data-vt-excerpt={excerptTransitionName(`/slack/${encodeURIComponent(column.column)}/${encodeURIComponent(message.slackTs)}/`)}><SlackRichText text={message.text} /></span>
             {column.showMetadata && <IndigestMetadata metadata={message.metadata} schema={column.metadataSchema} compact />}
           </article>
          
@@ -81,21 +102,22 @@ function getMessagesPerRow(column: { homepageMessagesPerRow?: number }): number 
       
     </section>
     {column.column === "classifieds" && currentPoll && (
-      <aside class="front-block poll-block poll-block--home">
-        <div class="section-label">POLL</div>
-        <hr class="block-rule" />
-        <PollCard poll={currentPoll} compact />
-        <a href="/polls/" class="archive-link">All polls &rarr;</a>
+      <aside class="front-section poll-aside">
+        <header class="front-section-head">
+          <h2 class="front-section-title"><a href="/polls/">Poll</a></h2>
+          <a class="front-section-more" href="/polls/">All polls &rarr;</a>
+        </header>
+        <div class="front-section-body poll-box">
+          <PollCard poll={currentPoll} compact />
+        </div>
       </aside>
     )}
     </div>
-    <a class="news-archive-link" href={`/slack/${encodeURIComponent(column.column)}/`}>All {column.title} &rarr;</a>
-    <hr class="section-rule" />
     </>
   ))}
   {protectedHomepageColumns.length > 0 && (
-    <section class="slack-auth-prompt">
-      <p>
+    <section class="front-section slack-auth-prompt">
+      <p class="front-section-body">
         <a href={`/auth/login?returnTo=${encodeURIComponent(returnTo)}`}>
 
           Sign in with Hack Club

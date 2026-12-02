@@ -1,13 +1,16 @@
 ---
 import SlackMention from "./SlackMention.astro";
+import SlackAvatar from "./SlackAvatar.astro";
 import { authorHref } from "../lib/content";
 
 interface Props {
   authors: string | string[];
-  slackIds?: string[];
+  slackIds?: (string | undefined)[];
+  // Show each Slack author's profile picture before their name.
+  avatars?: boolean;
 }
 
-const { authors, slackIds } = Astro.props;
+const { authors, slackIds, avatars = false } = Astro.props;
 
 const authorArray = Array.isArray(authors) ? authors : [authors];
 
@@ -18,9 +21,12 @@ function normalizeHandle(handle: string): string {
 
 {
   authorArray.map((author, index) => {
+    // A name links to its author page; an author known only by Slack ID has
+    // none and keeps the Slack mention.
     const href = authorHref(author);
     return (
       <>
+        {avatars && slackIds?.[index] && <SlackAvatar id={slackIds[index]} />}
         {href ? (
           <a href={href} class="author-link">
             {normalizeHandle(author)}

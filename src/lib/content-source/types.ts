@@ -19,6 +19,8 @@ export type PostData = {
   /** One per author, in order; empty where a person has no Slack ID. From the CMS bylines. */
   authorSlackIds?: string[];
   excerpt?: string;
+  /** What the front page shows when this is the headline, paragraphs separated by a blank line. From an MDX article's front matter. */
+  frontPagePreview?: string;
   responseTo?: string | string[];
   followUpTo?: string | string[];
   /** Only readers who are signed in may see this post. Set in the CMS. */

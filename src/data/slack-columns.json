@@ -2,7 +2,7 @@
   {
     "column": "classifieds",
     "channelId": "C0AU38ZDLE5",
-    "title": "Classifieds",
+    "title": "Help Wanted",
     "subtitle": "from #hc-opportunities",
     "homepage": true,
     "homepageMessagesPerRow": 3,
@@ -35,5 +35,19 @@
     "authRequired": true,
     "rss": true,
     "showMetadata": false
+  },
+  {
+    "column": "happenings",
+    "channelId": "C05B6DBN802",
+    "title": "Happenings",
+    "subtitle": "from #happenings",
+    "homepage": true,
+    "homepageMessagesPerRow": 3,
+    "homepageLimit": 3,
+    "limit": 1000,
+    "authRequired": true,
+    "rss": true,
+    "showMetadata": false,
+    "editionNumbers": true
   }
 ]

@@ -1,9 +1,11 @@
 ---
 import BaseLayout from "../../layouts/BaseLayout.astro";
+import { bylineTransitionName, excerptTransitionName, titleTransitionName } from "../../lib/transitions";
 import AuthorList from "../../components/AuthorList.astro";
 import SubmitFollowUp from "../../components/SubmitFollowUp.astro";
 import { cmsEnabled } from "#content-source";
-import { formatStoryDate, getChangelogEntries, getSiteConfig, type LongChangelogEntry } from "../../lib/content";
+import { formatStoryDate, getChangelogEntries, getPosts, getSiteConfig, linkedStories, type LongChangelogEntry } from "../../lib/content";
+import Byline from "../../components/Byline.astro";
 
 // astro.config.mjs turns prerendering off for this page when CMS=emdash.
 export const prerender = true;
@@ -32,6 +34,9 @@ if (!changelog) {
 }
 
 const { Content } = await changelog.entry.render();
+const posts = await getPosts();
+const responseLinks = linkedStories(changelog.responseTo?.map((ref) => ref.slug), posts, entries);
+const followUpLinks = linkedStories(changelog.followUpTo?.map((ref) => ref.slug), posts, entries);
 ---
 
 <BaseLayout
@@ -46,11 +51,11 @@ const { Content } = await changelog.entry.render();
 >
   <article class="story-page">
     <header class="story-header">
-      <h1 class="story-title">{changelog.title}</h1>
+      <h1 class="story-title" data-vt-title={titleTransitionName(Astro.url.pathname)}>{changelog.title}</h1>
       <div class="story-meta">
         <span class="story-category">CHANGELOG</span>
-        <span class="story-author">
-          By <AuthorList authors={changelog.author} slackIds={changelog.slackIds} />
+        <span class="story-author" data-vt-byline={bylineTransitionName(Astro.url.pathname)}>
+          By <AuthorList authors={changelog.author} slackIds={changelog.slackIds} avatars />
         </span>
         {" — "}
         <time>{formatStoryDate(new Date(`${changelog.date}T00:00:00Z`))}</time>
@@ -58,29 +63,35 @@ const { Content } = await changelog.entry.render();
       <hr class="story-rule" />
     </header>
 
-    {changelog.responseTo && changelog.responseTo.length > 0 && (
+    {responseLinks.length > 0 && (
       <div class="story-response-banner">
         <strong>This is a response to:</strong>
         <ul class="response-links">
-          {changelog.responseTo.map((link) => (
-            <li><a href={link.url}>{link.title}</a></li>
+          {responseLinks.map((link) => (
+            <li>
+              <a class="linked-story-title" href={link.url} data-vt-title={titleTransitionName(link.url)}>{link.title}</a>
+              {" "}<Byline authors={link.authors} slackIds={link.slackIds} href={link.url} />
+            </li>
           ))}
         </ul>
       </div>
     )}
 
-    {changelog.followUpTo && changelog.followUpTo.length > 0 && (
+    {followUpLinks.length > 0 && (
       <div class="story-followup-banner">
         <strong>This is a follow-up to:</strong>
         <ul class="followup-links">
-          {changelog.followUpTo.map((link) => (
-            <li><a href={link.url}>{link.title}</a></li>
+          {followUpLinks.map((link) => (
+            <li>
+              <a class="linked-story-title" href={link.url} data-vt-title={titleTransitionName(link.url)}>{link.title}</a>
+              {" "}<Byline authors={link.authors} slackIds={link.slackIds} href={link.url} />
+            </li>
           ))}
         </ul>
       </div>
     )}
 
-    <div class="story-body">
+    <div class="story-body" data-vt-body={excerptTransitionName(Astro.url.pathname)}>
       <Content />
     </div>
 

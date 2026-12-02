@@ -36,7 +36,7 @@ export type Post = {
   url: string;
   title: string;
   author?: string | string[];
-  authorSlackIds?: string[];
+  authorSlackIds?: (string | undefined)[];
   category?: string;
   date: Date;
   excerpt: string;
@@ -59,7 +59,7 @@ export type Post = {
 type ChangelogBase = {
   date: string;
   author: string | string[];
-  slackIds?: string[];
+  slackIds?: (string | undefined)[];
 };
 
 export type ShortChangelogEntry = ChangelogBase & {
@@ -172,16 +172,18 @@ function getAuthorSlackId(author: string | undefined): string | undefined {
   return matchingAcknowledgement?.slackId;
 }
 
-function getAuthorSlackIds(authors: string | string[] | undefined): string[] {
+// One entry per author, in order, undefined for an author with no known Slack
+// ID: AuthorList pairs authors with IDs by position, so none may be dropped.
+function getAuthorSlackIds(
+  authors: string | string[] | undefined,
+): (string | undefined)[] {
   if (!authors) {
     return [];
   }
 
   const authorArray = Array.isArray(authors) ? authors : [authors];
 
-  return authorArray
-    .map((author) => getAuthorSlackId(author))
-    .filter((id): id is string => Boolean(id));
+  return authorArray.map((author) => getAuthorSlackId(author));
 }
 
 /** An attribute of a component tag, written `name="x"` or `name={"x"}`. */
@@ -395,10 +397,16 @@ export async function getPosts({
         category,
         date: entry.data.date,
         excerpt: toExcerpt({ body: entry.body!, data: entry.data }),
-        // A summary of several paragraphs is what the front page shows when
-        // this is the headline; a one-paragraph summary is only a description.
-        frontPagePreview:
-          summaryParagraphs(entry.data.excerpt).length > 1
+        // An MDX article names its preview in front matter. A CMS article uses
+        // its summary: one of several paragraphs is what the front page shows
+        // when this is the headline, and a one-paragraph summary is only a
+        // description.
+        frontPagePreview: entry.data.frontPagePreview
+          ? entry.data.frontPagePreview
+              .split(/\n{2,}/)
+              .map((p: string) => stripMarkdown(p))
+              .filter(Boolean)
+          : summaryParagraphs(entry.data.excerpt).length > 1
             ? summaryParagraphs(entry.data.excerpt)
             : undefined,
         paragraphs,
@@ -604,6 +612,28 @@ export async function getAcknowledgementGroups(): Promise<AcknowledgementGroups>
   return { editors, technical, content, other };
 }
 
+// How many stories each person has a byline on, by normalised handle.
+export async function getStoryCounts(): Promise<Map<string, number>> {
+  const counts = new Map<string, number>();
+  for (const post of await getPosts()) {
+    const bylines = Array.isArray(post.author)
+      ? post.author
+      : post.author
+        ? [post.author]
+        : [];
+    const handles = new Set(
+      bylines.flatMap(splitAuthors).map(normalizeHandle).filter(Boolean),
+    );
+    for (const handle of handles)
+      counts.set(handle, (counts.get(handle) ?? 0) + 1);
+  }
+  return counts;
+}
+
+export function handleKey(name: string): string {
+  return normalizeHandle(name);
+}
+
 export async function getRecentChangelogEntries(
   days: number,
 ): Promise<ChangelogEntry[]> {
@@ -635,6 +665,50 @@ export async function getPageEntry(
 }
 
 export { truncateWords };
+
+// A linked story with who wrote it, for the follow-up and response lists on
+// an article page. Slugs that match nothing are dropped.
+export type LinkedStory = PostReference & {
+  authors?: string | string[];
+  slackIds?: (string | undefined)[];
+};
+
+export function linkedStories(
+  slugs: string[] | undefined,
+  posts: Post[],
+  changelogs: ChangelogEntry[],
+): LinkedStory[] {
+  return (slugs ?? []).flatMap((slug): LinkedStory[] => {
+    const post = posts.find((entry) => entry.slug === slug);
+    if (post) {
+      return [
+        {
+          slug,
+          title: post.title,
+          url: post.url,
+          authors: post.author,
+          slackIds: post.authorSlackIds,
+        },
+      ];
+    }
+    const changelog = changelogs.find(
+      (entry): entry is LongChangelogEntry =>
+        entry.kind === "long" && entry.slug === slug,
+    );
+    if (changelog) {
+      return [
+        {
+          slug,
+          title: changelog.title,
+          url: changelog.url,
+          authors: changelog.author,
+          slackIds: changelog.slackIds,
+        },
+      ];
+    }
+    return [];
+  });
+}
 
 // ---------------------------------------------------------------------------
 // Author pages

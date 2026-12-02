@@ -1,5 +1,6 @@
 ---
 import AbacusCounter from "../components/AbacusCounter.astro";
+import SiteFooter from "../components/SiteFooter.astro";
 import NewsTicker from "../components/NewsTicker.astro";
 import { ClientRouter } from "astro:transitions";
 
@@ -72,6 +73,310 @@ const socialImageAlt = openGraphImageAlt ?? `${siteTitle} social preview`;
     <meta property="og:image:alt" content={socialImageAlt} />
 
     <ClientRouter />
+    <script>
+      import {
+        CARRY_TITLES,
+        bylineTransitionName,
+        excerptTransitionName,
+        readingTimeTransitionName,
+        titleTransitionName,
+      } from "../lib/transitions";
+      import { initStoryPrefetch } from "../lib/story-prefetch";
+      import type {
+        TransitionBeforePreparationEvent,
+        TransitionBeforeSwapEvent,
+      } from "astro:transitions/client";
+
+
+      // Module scripts run once, and the listeners sit on the document, so
+      // they keep working across client-side navigations.
+      initStoryPrefetch();
+
+      // Carry the title, byline, read time and excerpt tied to this
+      // navigation: those for the page being opened and for the page being
+      // left. Everything else stays
+      // unnamed, so the rest of the page swaps without animating.
+      let paths: string[] = [];
+
+      // An element on the page being left only carries if some of it is on
+      // screen. One scrolled out of view would otherwise fly in from off the
+      // edge; left unnamed, its counterpart just appears in place.
+      function onScreen(element: Element): boolean {
+        const box = element.getBoundingClientRect();
+        return box.bottom > 0 && box.top < innerHeight && box.right > 0 && box.left < innerWidth;
+      }
+
+      function carry(element: Element | null, name: string, kind: string) {
+        if (!(element instanceof HTMLElement)) return;
+        if (element.ownerDocument === document && document.contains(element) && !onScreen(element)) return;
+        element.style.viewTransitionName = name;
+        element.style.setProperty("view-transition-class", kind);
+        element.dataset.vtCarried = "";
+      }
+
+      // Bumped on every navigation, so a transition that finishes late (it
+      // was cut short by another click) doesn't clear the next one's names.
+      let generation = 0;
+
+      function clearCarried(root: Document) {
+        root.querySelectorAll<HTMLElement>("[data-vt-carried]").forEach((element) => {
+          element.style.viewTransitionName = "";
+          element.style.removeProperty("view-transition-class");
+          delete element.dataset.vtCarried;
+        });
+      }
+
+      // The text of the excerpt the reader clicked, by excerpt key, read from
+      // the page being left so the article side can find the same passage.
+      let excerptTexts = new Map<string, string>();
+
+      // Text reduced to lowercase letters, digits and single spaces, so a
+      // homepage excerpt and the article match however each was formatted:
+      // curly or straight quotes, Slack's *bold* and _italic_ markers,
+      // trailing ellipses.
+      function normalise(text: string): string {
+        return text
+          .toLowerCase()
+          .replace(/[^\p{L}\p{N}\s]+/gu, "")
+          .replace(/\s+/g, " ")
+          .trim();
+      }
+
+      function openingWords(text: string): string {
+        return text.split(" ").slice(0, 5).join(" ");
+      }
+
+      // The run of paragraphs and list items in an article body that the
+      // excerpt showed, matched by their opening words. Anything before the
+      // first match (an italic note, say) is skipped; the run ends at the
+      // first full-length block after it that the excerpt didn't include.
+      function excerptBlocks(body: Element, excerptText: string): HTMLElement[] {
+        if (!excerptText) return [];
+        const excerptOpening = openingWords(excerptText);
+        const blocks = [...body.querySelectorAll<HTMLElement>("p, li, .slack-paragraph")].filter(
+          (block) => !block.querySelector("p, li, .slack-paragraph"),
+        );
+        // A body with no paragraphs at all: carry the whole of it when it
+        // opens the way the excerpt does.
+        if (blocks.length === 0) {
+          const text = normalise(body.textContent ?? "");
+          return text && (text.includes(excerptOpening) || excerptText.includes(openingWords(text)))
+            ? [body as HTMLElement]
+            : [];
+        }
+        const found: HTMLElement[] = [];
+        for (const block of blocks) {
+          const text = normalise(block.textContent ?? "");
+          if (!text) continue;
+          const shown = excerptText.includes(openingWords(text)) || text.includes(excerptOpening);
+          // The homepage leaves out short lines ("Here are the requirements:"),
+          // so they don't end the run.
+          const short = text.split(" ").length < 6 || text.length < 35;
+          if (shown) found.push(block);
+          else if (found.length > 0 && !short) break;
+          if (found.length >= 12) break;
+        }
+        return found;
+      }
+
+      // The part of an excerpt the reader can actually see. A card can hold a
+      // whole Slack message and clip it to a few lines; only the words above
+      // the clip count, or the article would carry paragraphs the card never
+      // showed.
+      function shownText(element: Element): string {
+        let bottom = element.getBoundingClientRect().bottom;
+        for (let ancestor = element.parentElement; ancestor && ancestor !== document.body; ancestor = ancestor.parentElement) {
+          if (getComputedStyle(ancestor).overflowY !== "visible") {
+            bottom = Math.min(bottom, ancestor.getBoundingClientRect().bottom);
+          }
+        }
+        let text = "";
+        const range = document.createRange();
+        const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+        while (walker.nextNode()) {
+          const node = walker.currentNode as Text;
+          for (const word of node.data.matchAll(/\S+/g)) {
+            range.setStart(node, word.index);
+            range.setEnd(node, word.index + word[0].length);
+            const box = range.getClientRects()[0];
+            // Clipped words sit below the clip (line-clamp, a fixed height).
+            if (box && box.top + box.height / 2 > bottom) return text + node.data.slice(0, word.index);
+          }
+          text += node.data;
+        }
+        return text;
+      }
+
+      function nameCarried(root: Document) {
+        clearCarried(root);
+        for (const path of new Set(paths)) {
+          const title = titleTransitionName(path);
+          const excerpt = excerptTransitionName(path);
+          carry(root.querySelector(`[data-vt-title="${CSS.escape(title)}"]`), title, "carried");
+          const byline = bylineTransitionName(path);
+          carry(root.querySelector(`[data-vt-byline="${CSS.escape(byline)}"]`), byline, "carried");
+          const readingTime = readingTimeTransitionName(path);
+          carry(
+            root.querySelector(`[data-vt-reading-time="${CSS.escape(readingTime)}"]`),
+            readingTime,
+            "carried",
+          );
+          // On a card it's the excerpt. On the article it's just the
+          // paragraphs that excerpt showed; the rest of the body swaps in with
+          // the page. They rise into place as the title lands.
+          const card = root.querySelector(`[data-vt-excerpt="${CSS.escape(excerpt)}"]`);
+          if (card) {
+            carry(card, excerpt, "carried-excerpt");
+          } else {
+            const body = root.querySelector(`[data-vt-body="${CSS.escape(excerpt)}"]`);
+            if (body) {
+              excerptBlocks(body, excerptTexts.get(excerpt) ?? "").forEach((block, index) =>
+                carry(block, `${excerpt}-${index}`, "carried-excerpt"),
+              );
+            }
+          }
+        }
+      }
+
+      document.addEventListener("astro:before-preparation", (event) => {
+        if (!CARRY_TITLES) return;
+        generation += 1;
+        const { from, to } = event as TransitionBeforePreparationEvent;
+        paths = [to.pathname, from.pathname];
+        excerptTexts = new Map();
+        for (const path of paths) {
+          const excerpt = excerptTransitionName(path);
+          const card = document.querySelector(`[data-vt-excerpt="${CSS.escape(excerpt)}"]`);
+          if (card) excerptTexts.set(excerpt, normalise(shownText(card)));
+        }
+        nameCarried(document);
+      });
+
+      // Where a passage of text starts on screen: the first character of the
+      // first match for these opening words inside root.
+      function textStart(root: Element, words: string): DOMRect | null {
+        const nodes: Text[] = [];
+        const starts: number[] = [];
+        let full = "";
+        const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+        while (walker.nextNode()) {
+          const node = walker.currentNode as Text;
+          starts.push(full.length);
+          nodes.push(node);
+          full += node.data;
+        }
+        // The words are normalised (letters and digits only), so let any
+        // punctuation or markup sit inside and between them on the page.
+        const pattern = new RegExp(
+          words
+            .split(" ")
+            .filter(Boolean)
+            .map((word) =>
+              [...word].map((char) => char.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("[^\\p{L}\\p{N}\\s]*"),
+            )
+            .join("[^\\p{L}\\p{N}]+"),
+          "iu",
+        );
+        const match = pattern.exec(full);
+        if (!match) return null;
+        let index = 0;
+        while (index + 1 < starts.length && starts[index + 1] <= match.index) index += 1;
+        const node = nodes[index];
+        const offset = match.index - starts[index];
+        const range = document.createRange();
+        range.setStart(node, offset);
+        range.setEnd(node, Math.min(offset + 1, node.length));
+        return range.getBoundingClientRect();
+      }
+
+      // Each carried excerpt piece flies from where its words were on the page
+      // being left to where they land. Going out, an article paragraph starts
+      // at its opening words inside the clicked card's excerpt; coming back,
+      // the card's excerpt starts at its paragraph in the article. A piece
+      // with no source just rises a little into place.
+      type Flight = { element: HTMLElement; from: DOMRect | null };
+
+      // A source position only counts if it's on screen.
+      const visibleBox = (box: DOMRect | null | undefined) =>
+        box && box.bottom > 0 && box.top < innerHeight && box.right > 0 && box.left < innerWidth ? box : null;
+
+      function planExcerptFlights(newDocument: Document) {
+        const flights: Flight[] = [];
+        for (const path of new Set(paths)) {
+          const excerpt = excerptTransitionName(path);
+          const oldCard = document.querySelector(`[data-vt-excerpt="${CSS.escape(excerpt)}"]`);
+          const oldBody = document.querySelector(`[data-vt-body="${CSS.escape(excerpt)}"]`);
+          newDocument
+            .querySelectorAll<HTMLElement>("[data-vt-carried]")
+            .forEach((element) => {
+              const name = element.style.viewTransitionName;
+              if (name !== excerpt && !name.startsWith(`${excerpt}-`)) return;
+              const words = openingWords(normalise(element.textContent ?? ""));
+              let from: DOMRect | null = null;
+              if (oldCard) from = textStart(oldCard, words.split(" ").slice(0, 4).join(" "));
+              else if (oldBody) {
+                const text = normalise(element.textContent ?? "");
+                const block = excerptBlocks(oldBody, text)[0];
+                from = block ? block.getBoundingClientRect() : null;
+              }
+              flights.push({ element, from: visibleBox(from) });
+            });
+        }
+        return flights;
+      }
+
+      function flyExcerpts(flights: Flight[]) {
+        if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+        // Same timing as the titles (--carry-duration in main.scss).
+        const duration =
+          parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--carry-duration") || "0.32") *
+            1000 || 320;
+        for (const { element, from } of flights) {
+          const pseudoElement = `::view-transition-group(${element.style.viewTransitionName})`;
+          // The browser places each group with a transform of its own, so the
+          // flight starts from an offset added to that, not a bare translate.
+          const end = getComputedStyle(document.documentElement, pseudoElement).transform;
+          const placed = end && end !== "none" ? end : "";
+          const to = element.getBoundingClientRect();
+          const offset = from
+            ? `translate(${from.left - to.left}px, ${from.top - to.top}px)`
+            : "translateY(8px)";
+          document.documentElement.animate(
+            { transform: [`${offset} ${placed}`.trim(), placed || "none"] },
+            { duration, easing: "cubic-bezier(0.2, 0, 0, 1)", pseudoElement },
+          );
+        }
+      }
+
+      document.addEventListener("astro:before-swap", (event) => {
+        if (!CARRY_TITLES) return;
+        const { newDocument, viewTransition } = event as TransitionBeforeSwapEvent;
+        nameCarried(newDocument);
+        // Measuring and flying are extras: if either fails in some browser,
+        // the transition carries on without them rather than stalling.
+        let flights: Flight[] = [];
+        try {
+          flights = planExcerptFlights(newDocument);
+        } catch {
+          flights = [];
+        }
+        void viewTransition?.ready
+          .then(() => {
+            try {
+              flyExcerpts(flights);
+            } catch {
+              // ignore
+            }
+          })
+          .catch(() => {});
+        // Unmark once the title has landed, which also brings its byline
+        // back (see .byline in main.scss).
+        const current = generation;
+        void (viewTransition?.finished ?? Promise.resolve()).finally(() => {
+          if (current === generation) clearCarried(document);
+        });
+      });
+    </script>
 
 
     {openGraphType === "article" && articlePublishedTime && (
@@ -159,6 +464,37 @@ const socialImageAlt = openGraphImageAlt ?? `${siteTitle} social preview`;
           updateThemeButtonLabel();
         });
 
+        // The phone menu. The header is replaced on every navigation, so a
+        // fresh page always starts with it closed.
+        function setMenuOpen(nav, open) {
+          nav.classList.toggle("site-nav--open", open);
+          var toggle = nav.querySelector(".nav-toggle");
+          if (toggle) toggle.setAttribute("aria-expanded", String(open));
+        }
+
+        document.addEventListener("click", function (event) {
+          var openNav = document.querySelector(".site-nav--open");
+          var toggle = event.target.closest && event.target.closest(".nav-toggle");
+          if (toggle) {
+            var nav = toggle.closest(".site-nav");
+            setMenuOpen(nav, !nav.classList.contains("site-nav--open"));
+            return;
+          }
+          // A tap outside the menu, or on a link in it, closes it.
+          if (openNav && (!openNav.contains(event.target) || event.target.closest("a"))) {
+            setMenuOpen(openNav, false);
+          }
+        });
+
+        document.addEventListener("keydown", function (event) {
+          if (event.key !== "Escape") return;
+          var openNav = document.querySelector(".site-nav--open");
+          if (!openNav) return;
+          setMenuOpen(openNav, false);
+          var toggle = openNav.querySelector(".nav-toggle");
+          if (toggle) toggle.focus();
+        });
+
         updateThemeButtonLabel();
         document.addEventListener("astro:page-load", updateThemeButtonLabel);
       })();
@@ -172,16 +508,14 @@ const socialImageAlt = openGraphImageAlt ?? `${siteTitle} social preview`;
             <img src="/Core%20SN%20logo.svg" alt={siteTitle} style="height: 2em; vertical-align: middle;" />
           </a>
                 </div>
-        <nav class="site-nav">
-          <input type="checkbox" id="nav-trigger" class="nav-trigger" />
-          <label for="nav-trigger">
-            <span class="menu-icon">
-              <svg viewBox="0 0 18 15" width="18px" height="15px">
-                <path d="M18,1.484c0,0.82-0.665,1.484-1.484,1.484H1.484C0.665,2.969,0,2.304,0,1.484l0,0C0,0.665,0.665,0,1.484,0 h15.032C17.335,0,18,0.665,18,1.484L18,1.484z M18,7.516C18,8.335,17.335,9,16.516,9H1.484C0.665,9,0,8.335,0,7.516l0,0 c0-0.82,0.665-1.484,1.484-1.484h15.032C17.335,6.031,18,6.696,18,7.516L18,7.516z M18,13.516C18,14.335,17.335,15,16.516,15H1.484 C0.665,15,0,14.335,0,13.516l0,0c0-0.82,0.665-1.483,1.484-1.483h15.032C17.335,12.031,18,12.695,18,13.516L18,13.516z" />
-              </svg>
-            </span>
-          </label>
-          <div class="trigger">
+        <nav class="site-nav" aria-label="Site">
+          <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-menu" aria-label="Menu">
+            <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true">
+              <path class="nav-toggle-open" d="M2 5h16M2 10h16M2 15h16" />
+              <path class="nav-toggle-close" d="M4 4l12 12M16 4L4 16" />
+            </svg>
+          </button>
+          <div class="trigger" id="site-menu">
             <a class="page-link" href="/search/">Search</a>
             <span class="nav-pip">|</span>
             <a class="page-link" href="/about/">About</a>
@@ -195,13 +529,12 @@ const socialImageAlt = openGraphImageAlt ?? `${siteTitle} social preview`;
             <a class="page-link" href="https://plausible.io/news.hackclub.com">Stats</a>
             <span class="nav-pip js-only">|</span>
             <button class="page-link theme-toggle js-only" id="theme-toggle" type="button">Dark Mode</button>
-              {isAuthenticated ? (
+          </div>
+          {isAuthenticated ? (
             <a class="action-button" href="/auth/logout">Log out</a>
           ) : (
             <a class="action-button" href={`/auth/login?returnTo=${encodeURIComponent(authReturnTo)}`}>Log in</a>
           )}
-
-          </div>
         </nav>
       </div>
       <div id="news-ticker" transition:persist="news-ticker">
@@ -321,5 +654,6 @@ const socialImageAlt = openGraphImageAlt ?? `${siteTitle} social preview`;
       })();
     </script>
     <AbacusCounter pathname={Astro.url.pathname} />
+    <SiteFooter />
   </body>
 </html>

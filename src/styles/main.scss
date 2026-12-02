@@ -6,6 +6,13 @@ $brand-color-dark: #000000;
 $site-title-color: #000000;
 $text-color: #111111;
 $background-color: #f5f5f0;
+// One paper colour for every surface: page, masthead, footer and cards.
+$paper: #f5f5f0;
+$hairline: #d8d8cf;
+
+// Below this width the links no longer fit on one row (they need about
+// 665px, plus the sides) and fold into the menu.
+$nav-collapse: 760px;
 $code-background-color: #e8e8e8;
 $border-color-01: #000000;
 $border-color-02: #333333;
@@ -53,10 +60,11 @@ a {
 
 // ─── Masthead ────────────────────────────────────────────────────────────────
 
+// No rules above or below the masthead: the newswire band under it, a
+// shade darker than the paper, is the break between masthead and page.
 .site-header {
   position: relative;
-  border-top: 5px solid #000;
-  background-color: #fff;
+  background-color: $paper;
   text-align: center;
   padding: 0;
 
@@ -83,6 +91,10 @@ a {
 }
 
 .site-nav {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
   text-align: center;
   line-height: normal;
   margin-top: 10px;
@@ -104,9 +116,127 @@ a {
   }
   .nav-pip {
     color: #999;
-    @media screen and (max-width: 600px) {
-      display: none;
+  }
+}
+
+.nav-toggle {
+  display: none;
+}
+
+// Narrow screens: the links fold into a menu behind a button left of the logo,
+// and Log in stays on the right. Open, the menu drops over the newswire as a
+// full-width list on the paper, one link per row, ruled with hairlines,
+// closed off by a black rule.
+@media screen and (max-width: $nav-collapse) {
+  .site-header .wrapper {
+    position: relative;
+  }
+
+  .site-nav {
+    margin-top: 0;
+  }
+
+  html.js .nav-toggle {
+    position: absolute;
+    top: 50%;
+    left: 16px;
+    transform: translateY(-50%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: #000;
+    cursor: pointer;
+
+    svg {
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 2;
+      stroke-linecap: round;
     }
+  }
+
+  // The icon is drawn in the text colour, so dark mode's filter on <html>
+  // inverts it with the page; it mustn't get the second, undoing filter
+  // that images and other SVGs get.
+  html.dark-mode .nav-toggle svg,
+  html:not(.light-mode):not(.dark-mode) .nav-toggle svg {
+    filter: none;
+  }
+
+  .nav-toggle-close,
+  .site-nav--open .nav-toggle-open {
+    display: none;
+  }
+
+  .site-nav--open .nav-toggle-close {
+    display: inline;
+  }
+
+  // Without JavaScript the links stay out, wrapped under the logo.
+  html.no-js .site-nav .trigger {
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 4px 14px;
+    margin-top: 6px;
+  }
+
+  html.js .site-nav .nav-pip,
+  html.no-js .site-nav .nav-pip {
+    display: none;
+  }
+
+  html.js .site-nav .trigger {
+    display: none;
+    position: absolute;
+    top: 100%;
+    left: calc(50% - 50vw);
+    z-index: 50;
+    box-sizing: border-box;
+    width: 100vw;
+    padding: 0 16px;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    background: $paper;
+    border-bottom: 2px solid #000;
+    text-align: left;
+  }
+
+  html.js .site-nav--open .trigger {
+    display: flex;
+  }
+
+  // Log in sits opposite the menu button, level with the logo.
+  .site-nav > .action-button {
+    position: absolute;
+    top: 50%;
+    right: 16px;
+    transform: translateY(-50%);
+    margin: 0;
+  }
+
+  html.js .site-nav .trigger > .page-link {
+    display: block;
+    margin: 0 !important;
+    padding: 14px 0;
+    border-top: 1px solid $hairline;
+    border-radius: 0;
+    background: none;
+    color: #000 !important;
+    font-family: Georgia, serif;
+    font-size: 0.95rem;
+    letter-spacing: 0.1em;
+    text-align: left;
+    text-transform: uppercase;
+  }
+
+  html.js .site-nav .trigger > :first-child {
+    border-top: 0;
   }
 }
 
@@ -202,77 +332,229 @@ a {
 
 // ─── Front page grid ─────────────────────────────────────────────────────────
 
-.newspaper-front {
-  max-width: 1248px;
-  margin: 28px auto;
-  padding: 0 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-}
-
 .section-rule {
   border: none;
   border-top: 2px solid #000;
   margin: 0;
 }
 
-.front-top {
-  display: grid;
-  grid-template-columns: 3fr 2fr;
-  gap: 20px;
-  align-items: stretch;
-}
+// The homepage's boxes: stories, the lead and the opinion column. A hairline
+// black outline with soft corners, as the old landing page had, on a paper
+// tone rather than white.
+// The outline is drawn inside the box edge with `outline`, not `border`: a
+// border takes layout space and is snapped to whole device pixels, which on
+// some screens would shift the text widths worked out below by a fraction of a
+// pixel, enough to reflow a headline. An outline takes no space at all.
+$card-border: 1px solid #111;
+$card-radius: 12px;
+$card-bg: #fbfbf8;
+$card-bg-hover: #f1f1ea;
 
-.front-bottom {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 16px;
+// Homepage layout. The page breaks out of the 800px reading wrapper to a
+// wider measure. Each section is a two-column row: the section's name and
+// archive link sit in a left margin, its stories fill the right. Sections are
+// set apart by one hairline and generous vertical space.
 
-  &--1 {
-    grid-template-columns: 1fr;
-  }
-  &--2 {
-    grid-template-columns: repeat(2, 1fr);
-  }
-  &--3 {
-    grid-template-columns: repeat(3, 1fr);
-  }
-}
+// The measure the text had before the boxes (1200px) plus what the boxes take:
+// each card's side padding and outline come off its text width, so the page
+// grows to give the text back. Four cards across: 4 x (270px text + 50px box)
+// + 3 x 16px gaps. The opinion column is 380px of text + 50px.
+$box-inset: 50px; // 25px padding (outline drawn inside it), each side
+$front-max: 1328px;
 
-// ─── Shared block style (the rounded-rectangle boxes) ────────────────────────
-
-.front-block {
-  background: #fff;
-  border: 2px solid #000;
-  border-radius: 14px;
-  padding: 24px 22px;
-  display: block;
-  color: #000;
-  transition: background 0.15s;
-  overflow: hidden;
-
-  &:hover {
-    background: #f0f0eb;
-  }
-}
-
-// ─── Headline block ───────────────────────────────────────────────────────────
-
-.headline-block {
+.newspaper-front {
+  // Escape the narrow .wrapper without touching the shared layout.
+  --front-gutter: 48px;
+  margin: 40px calc(50% - min(#{$front-max} / 2, 50vw - var(--front-gutter)))
+    64px;
   display: flex;
   flex-direction: column;
 
+  a:not(.slack_user):not(.slack_channel) {
+    color: #000;
+  }
+}
+
+// A card whose title, byline and excerpt can hold their own links (Slack
+// mentions). The whole-card link sits behind the content as a cover.
+.linked-card {
+  position: relative;
+
+  // Hovering anywhere on the card underlines all its text, as when each card
+  // was a single link.
+  &:hover {
+    .linked-card-title,
+    .story-block-excerpt,
+    .opinion-excerpt,
+    .block-excerpt,
+    .reading-time {
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+  }
+
+  .linked-card-cover {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+  }
+
+  > *:not(.linked-card-cover) {
+    position: relative;
+    z-index: 1;
+    pointer-events: none;
+  }
+
+  a:not(.linked-card-cover) {
+    pointer-events: auto;
+  }
+}
+
+.byline {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 0.78em;
+  font-weight: normal;
+  letter-spacing: 0;
+  text-transform: none;
+  color: #555;
+}
+
+// Bylines and read times carry across navigation on their own, apart from
+// the title. A carried element has to be one box, so these never break
+// across lines.
+.byline,
+[data-vt-byline],
+[data-vt-reading-time],
+.linked-story-title {
+  display: inline-block;
+}
+
+// A byline with no counterpart on the other page would otherwise travel
+// inside its title's snapshot, where its mention chips scale into a ghost
+// box. It is hidden for the flight and fades back in after.
+.byline {
+  transition: opacity 0.2s ease-out;
+}
+
+[data-vt-carried] .byline:not([data-vt-carried]) {
+  opacity: 0;
+  transition: none;
+}
+
+// Profile picture before a Slack author's name. Grey until hovered, like the
+// other Slack entities (see "Restore color" below).
+.byline-avatar {
+  filter: grayscale(100%);
+  transition: filter 0.15s ease;
+  display: inline-block;
+  width: 1.35em;
+  height: 1.35em;
+  margin-right: 0.3em;
+  vertical-align: -0.35em;
+  border-radius: 50%;
+  overflow: hidden;
+  background: #e8e8e2;
+
+  img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+}
+
+// Beside the big lead headline the byline stays reading size.
+.block-headline .byline {
+  font-size: 0.45em;
+}
+
+// Section heading: the name, a rule running across to the archive link. The
+// rule is the section break, so sections carry no border of their own.
+.front-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 16px;
+  margin-bottom: 28px;
+
+  &::after {
+    content: "";
+    order: 2;
+    flex: 1 1 40px;
+    align-self: center;
+    border-top: 1px solid #000;
+  }
+
+  .front-section-more {
+    order: 3;
+  }
+}
+
+.front-section-title {
+  margin: 0;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 1.25rem;
+  font-weight: 900;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.front-section-note {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 0.85rem;
+  font-style: italic;
+  color: #666;
+}
+
+.newspaper-front .front-section-more {
+  display: inline-block;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 0.75rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #555;
+
+  &:hover {
+    color: #000;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+
+// ─── Lead story and opinion rail ─────────────────────────────────────────────
+
+.front-top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) #{380px + $box-inset};
+  gap: 32px;
+  align-items: stretch;
+  padding-bottom: 56px;
+}
+
+.front-lead {
+  display: flex;
+  flex-direction: column;
+  --lead-pad-x: 33px;
+  padding: 33px var(--lead-pad-x) 31px;
+  background: $card-bg;
+  outline: $card-border;
+  outline-offset: -1px;
+  border-radius: $card-radius;
+  overflow: hidden;
+
+  // The picture runs to the box's edges.
   .headline-media {
-    margin: -24px -22px 16px;
+    margin: -33px calc(-1 * var(--lead-pad-x)) 28px;
     overflow: hidden;
-    border-radius: 12px 12px 0 0;
+    border-bottom: $card-border;
     background: #e8e8e2;
 
     img {
       display: block;
       width: 100%;
-      aspect-ratio: 16 / 7;
+      aspect-ratio: 16 / 8;
       object-fit: cover;
       object-position: center;
     }
@@ -285,83 +567,383 @@ a {
   }
 
   .block-headline {
-    font-size: 2rem;
+    font-size: 2.8rem;
     font-weight: 900;
-    line-height: 1.2;
-    margin: 0 0 12px;
-    text-transform: uppercase;
-    letter-spacing: 0.02em;
+    line-height: 1.08;
+    letter-spacing: -0.01em;
+    margin: 0 0 24px;
+    text-wrap: balance;
   }
-  .block-rule {
-    border: none;
-    border-top: 2px solid #000;
-    margin: 0 0 14px;
+
+  &:hover .linked-card-title {
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 7px;
   }
+
+  // The excerpt fills whatever height the opinion rail gives the lead and
+  // never sets that height itself (contain: size), so the fitting script
+  // trims it to the rail. It keeps room for a few lines when the rail is short.
   .block-excerpts {
     flex: 1;
-    min-height: 0;
+    min-height: 8em;
     overflow: hidden;
+    contain: size;
   }
+
   .block-excerpt {
-    font-size: 1rem;
-    line-height: 1.55;
-    color: #222;
-    margin: 0;
-    white-space: pre-wrap;
+    font-size: 1.18rem;
+    line-height: 1.65;
+    color: #2a2a2a;
+
+    p,
+    ul,
+    ol {
+      margin: 0 0 0.9em;
+    }
+
+    ul,
+    ol {
+      padding-left: 1.4em;
+    }
+
+    li {
+      margin: 0 0 0.4em;
+
+      > p {
+        margin: 0;
+      }
+    }
+
+    > :last-child,
+    li:last-child {
+      margin-bottom: 0;
+    }
+
+    .excerpt-link {
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
   }
 }
 
-// ─── Opinion block ────────────────────────────────────────────────────────────
-
-.opinion-block {
+.front-rail {
   display: flex;
   flex-direction: column;
-
-  .section-label {
-    font-size: 0.75rem;
-    font-family: Georgia, serif;
-    letter-spacing: 0.18em;
-    text-transform: uppercase;
-    color: #555;
-    margin-bottom: 6px;
-  }
-
-  .block-rule {
-    border: none;
-    border-top: 2px solid #000;
-    margin: 0 0 14px;
-  }
+  padding: 27px 25px 9px;
+  background: $card-bg;
+  outline: $card-border;
+  outline-offset: -1px;
+  border-radius: $card-radius;
 }
 
 .opinion-item {
   display: block;
-  color: #000;
-  padding: 4px 0;
+  padding: 20px 0;
+  border-top: 1px solid $hairline;
 
   .opinion-title {
-    font-size: 1rem;
+    font-size: 1.2rem;
     font-weight: bold;
-    margin: 0 0 5px;
-    line-height: 1.3;
+    line-height: 1.25;
+    margin: 0 0 8px;
   }
+
+  &:hover .linked-card-title {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
   .opinion-excerpt {
-    font-size: 0.85rem;
+    font-size: 0.95rem;
+    line-height: 1.55;
     color: #444;
     margin: 0;
-    line-height: 1.5;
-  }
-  .reading-time {
-    margin-top: 5px;
   }
 }
 
-.opinion-divider {
-  border: none;
-  border-top: 1px solid #000;
-  margin: 12px 0;
+// ─── Sections ────────────────────────────────────────────────────────────────
+
+.front-section {
+  padding: 0 0 72px;
 }
 
-// ─── Bottom story blocks ──────────────────────────────────────────────────────
+.front-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--front-grid-columns, 4), minmax(0, 1fr));
+  gap: 16px;
+
+  &--2 {
+    --front-grid-columns: 2;
+  }
+}
+
+.newspaper-front .story-block,
+.newspaper-front .slack-column-block {
+  display: block;
+  background: $card-bg;
+  border: 0; // not .front-block's 2px one
+  outline: $card-border;
+  outline-offset: -1px;
+  border-radius: $card-radius;
+  padding: 23px var(--card-pad-x, 25px);
+  overflow: hidden;
+
+  &:hover {
+    background: $card-bg-hover;
+  }
+
+  .story-block-title,
+  .slack-column-card-title {
+    font-size: 1.25rem;
+    line-height: 1.22;
+    margin: 0 0 10px;
+  }
+
+  &:hover .linked-card-title {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  .story-block-excerpt {
+    font-size: 0.95rem;
+    line-height: 1.55;
+    color: #444;
+  }
+
+  > span {
+    font-size: 0.95rem;
+    line-height: 1.55;
+  }
+}
+
+.front-grid--2 .story-block .story-block-title {
+  font-size: 1.5rem;
+}
+
+.slack-column-row-items {
+  --front-grid-columns: var(--slack-columns, 4);
+}
+
+.front-slack-columns {
+  display: contents;
+}
+
+.slack-column-row-items > .slack-empty {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+.slack-column-placeholder {
+  min-height: 140px;
+  border-radius: 4px;
+  background: #ecece6;
+}
+
+.slack-auth-prompt p {
+  margin: 0;
+  font-size: 1.05rem;
+
+  a {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+
+// ─── Changelog and acknowledgements ──────────────────────────────────────────
+
+// The two short lists share one row, each headed like the opinion rail.
+.front-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 64px;
+}
+
+.front-pair .changelog-list {
+  max-width: none;
+
+  .changelog-item {
+    padding: 10px 0;
+  }
+
+  .changelog-item:first-child {
+    padding-top: 0;
+  }
+
+  .changelog-change {
+    font-size: 1.05rem;
+  }
+}
+
+.front-pair .acknowledgements-grid {
+  column-count: 2;
+}
+
+.acknowledgements-grid .slack_user {
+  white-space: normal;
+}
+
+.changelog-list {
+  display: flex;
+  flex-direction: column;
+  max-width: 720px;
+}
+
+.changelog-item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 18px 0;
+
+  & + & {
+    border-top: 1px solid $hairline;
+  }
+
+  &:first-child {
+    padding-top: 0;
+  }
+
+  .changelog-change {
+    font-size: 1.2rem;
+    font-weight: bold;
+    line-height: 1.3;
+  }
+
+  .changelog-change-link:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  .changelog-meta {
+    font-size: 0.82rem;
+    color: #555;
+    letter-spacing: 0.04em;
+  }
+}
+
+.acknowledgements-grid {
+  column-count: 3;
+  column-gap: 40px;
+
+  .acknowledgement-name {
+    display: block;
+    font-size: 1rem;
+    font-weight: bold;
+    line-height: 1.9;
+    overflow-wrap: anywhere;
+  }
+}
+
+// Text as wide as before the boxes. Before them the front was
+// min(1200px, 100vw - 2 gutters) wide; now it is min($front-max, ...), and the
+// extra goes into the cards' side padding so their text stays where it was. A
+// row of N cards has boxes (W - 16(N-1)) / N wide, and its text was
+// (1200 - 40(N-1)) / N, so each side's padding is what is left over:
+// (W - 1200 + 24(N-1)) / 2N. That is 25px for four across and 38.5px for
+// two at full width. The lead's box is W - 462px, its
+// text 764px, so its padding is (W - 1228px) / 2. The page only has room
+// to be $front-max wide from a 1424px window (48px gutters); narrower windows
+// shrink the front as before, so the boxes simply take their share.
+@media (min-width: 1296px) {
+  .newspaper-front {
+    --front-w: min(#{$front-max}, 100vw - 2 * var(--front-gutter));
+  }
+
+  .front-grid {
+    --card-pad-x: max(
+      21px,
+      calc(
+        (var(--front-w) - 1200px + 24px * (var(--front-grid-columns, 4) - 1)) /
+          (2 * var(--front-grid-columns, 4))
+      )
+    );
+  }
+
+  .front-lead {
+    --lead-pad-x: max(33px, calc((var(--front-w) - 1228px) / 2 + 1px));
+  }
+}
+
+// ─── Narrower screens ────────────────────────────────────────────────────────
+
+@media (max-width: 1100px) {
+  .front-top {
+    grid-template-columns: minmax(0, 1fr) #{300px + $box-inset};
+    gap: 48px;
+  }
+
+  .front-grid {
+    --front-grid-columns: 3;
+  }
+
+  .front-grid--2 {
+    --front-grid-columns: 2;
+  }
+}
+
+@media (max-width: 800px) {
+  .newspaper-front {
+    --front-gutter: 20px;
+    margin-top: 28px;
+  }
+
+  .front-top {
+    grid-template-columns: 1fr;
+    gap: 56px;
+    padding-bottom: 56px;
+  }
+
+  .front-lead .block-headline {
+    font-size: 2rem;
+  }
+
+  .front-lead .block-excerpts {
+    contain: none;
+    min-height: 0;
+  }
+
+  .front-section {
+    padding: 0 0 56px;
+  }
+
+  .front-grid {
+    --front-grid-columns: 2;
+    gap: 40px 28px;
+  }
+
+  .front-pair {
+    grid-template-columns: 1fr;
+    gap: 56px;
+  }
+}
+
+@media (max-width: 520px) {
+  .front-grid,
+  .front-grid--2 {
+    --front-grid-columns: 1;
+  }
+
+  .front-lead .block-headline {
+    font-size: 1.7rem;
+  }
+}
+
+// ─── Shared block style (the rounded-rectangle boxes) ────────────────────────
+
+.front-block {
+  background: $paper;
+  border: 2px solid #000;
+  border-radius: 14px;
+  padding: 24px 22px;
+  display: block;
+  color: #000;
+  transition: background 0.15s;
+  overflow: hidden;
+
+  &:hover {
+    background: #f0f0eb;
+  }
+}
 
 .story-block {
   .story-block-title {
@@ -380,6 +962,9 @@ a {
 
 .reading-time {
   display: block;
+  // Only as wide as its text, so it scales evenly when it carries over to an
+  // article's read time.
+  width: fit-content;
   font-size: 0.72rem;
   color: #888;
   margin-top: 6px;
@@ -407,35 +992,6 @@ a {
   }
 }
 
-// ─── Changelog block ──────────────────────────────────────────────────────────
-
-.front-changelog {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 20px;
-
-  .changelog-block {
-    &:hover {
-      background: #fff;
-    }
-
-    .section-label {
-      font-size: 0.75rem;
-      font-family: Georgia, serif;
-      letter-spacing: 0.18em;
-      text-transform: uppercase;
-      color: #555;
-      margin-bottom: 6px;
-    }
-
-    .block-rule {
-      border: none;
-      border-top: 2px solid #000;
-      margin: 0 0 14px;
-    }
-  }
-}
-
 // ─── Polls ────────────────────────────────────────────────────────────────────
 
 .slack-column-with-aside.has-aside {
@@ -449,25 +1005,16 @@ a {
   }
 }
 
-.poll-block {
-  &:hover {
-    background: #fff;
-  }
+.poll-box {
+  background: $card-bg;
+  outline: $card-border;
+  outline-offset: -1px;
+  border-radius: $card-radius;
+  padding: 23px var(--card-pad-x, 25px);
+}
 
-  .section-label {
-    font-size: 0.75rem;
-    font-family: Georgia, serif;
-    letter-spacing: 0.18em;
-    text-transform: uppercase;
-    color: #555;
-    margin-bottom: 6px;
-  }
-
-  .block-rule {
-    border: none;
-    border-top: 2px solid #000;
-    margin: 0 0 14px;
-  }
+.poll-aside {
+  padding-bottom: 0;
 }
 
 .poll-question {
@@ -526,37 +1073,9 @@ a {
   margin-bottom: 24px;
 }
 
-.poll-block--single {
+.poll-box--single {
   max-width: 640px;
   margin-bottom: 16px;
-}
-
-.front-slack-columns {
-  display: flex;
-  flex-direction: column;
-  gap: 24px;
-}
-
-.slack-column-row {
-}
-
-.slack-column-row-items {
-  display: grid;
-  grid-template-columns: repeat(
-    var(--slack-column-messages-per-row, 4),
-    minmax(0, 1fr)
-  );
-  gap: 16px;
-
-  &--1 {
-    grid-template-columns: 1fr;
-  }
-  &--2 {
-    grid-template-columns: repeat(2, 1fr);
-  }
-  &--3 {
-    grid-template-columns: repeat(3, 1fr);
-  }
 }
 
 .slack-column-block {
@@ -608,22 +1127,6 @@ a {
     -webkit-line-clamp: 4;
     -webkit-box-orient: vertical;
     overflow: hidden;
-  }
-}
-
-.slack-column-placeholder {
-  min-height: 160px;
-  background: linear-gradient(90deg, #fff 25%, #f0f0eb 50%, #fff 75%);
-  background-size: 200% 100%;
-  animation: slack-column-loading 1.5s infinite;
-}
-
-@keyframes slack-column-loading {
-  from {
-    background-position: 200% 0;
-  }
-  to {
-    background-position: -200% 0;
   }
 }
 
@@ -745,6 +1248,12 @@ a {
 .slack-story-body {
   white-space: pre-wrap;
 
+  // One blank line between paragraphs, as the message had.
+  .slack-paragraph + .slack-paragraph {
+    margin-top: 1.6em;
+    margin-top: 1lh;
+  }
+
   .slack-metadata {
     white-space: normal;
   }
@@ -761,178 +1270,166 @@ a {
   font-style: italic;
 }
 
-.changelog-item {
+// ─── Acknowledgements page ───────────────────────────────────────────────────
+// Laid out like the homepage: wider than the reading column, each group of
+// people a row with its name in the left margin, separated by hairlines.
+
+$credits-max: 1040px;
+
+.credits {
+  --credits-gutter: 48px;
+  margin: 40px
+    calc(50% - min(#{$credits-max} / 2, 50vw - var(--credits-gutter))) 80px;
+}
+
+.credits-head {
+  max-width: 40rem;
+  margin-bottom: 48px;
+}
+
+.credits-title {
+  margin: 0 0 14px;
+  font-family: Georgia, serif;
+  font-size: clamp(2.2rem, 6vw, 3.4rem);
+  font-weight: 900;
+  line-height: 1.04;
+  letter-spacing: -0.02em;
+}
+
+.credits-lede {
+  margin: 0;
+  font-size: 1.15rem;
+  line-height: 1.6;
+  color: #333;
+}
+
+.credits-section {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+  gap: 48px;
+  padding: 36px 0 44px;
+  border-top: 1px solid $hairline;
+}
+
+.credits-aside {
+  align-self: start;
+  position: sticky;
+  top: 24px;
+}
+
+.credits-section-title {
+  margin: 0;
+  font-family: Georgia, serif;
+  font-size: 1.5rem;
+  font-weight: 900;
+  line-height: 1.1;
+}
+
+.credits-section-note {
+  margin: 6px 0 0;
+  font-size: 0.85rem;
+  line-height: 1.45;
+  color: #666;
+}
+
+.credits-people {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 22px 28px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.credits-person {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.credits-avatar {
+  flex: 0 0 auto;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: #e4e4dc;
+
+  &--blank {
+    display: block;
+    background-image: radial-gradient(
+      circle,
+      rgb(0 0 0 / 0.16) 1.2px,
+      transparent 1.5px
+    );
+    background-size: 6px 6px;
+  }
+}
+
+.credits-who {
   display: flex;
   flex-direction: column;
-  gap: 3px;
-  padding: 4px 0;
-
-  .changelog-change {
-    font-size: 1rem;
-    font-weight: bold;
-    line-height: 1.3;
-  }
-
-  .changelog-change-link {
-    color: inherit;
-    text-decoration: none;
-
-    &:visited {
-      color: inherit;
-    }
-    &:hover {
-      text-decoration: underline;
-    }
-  }
-
-  .changelog-meta {
-    font-size: 0.82rem;
-    color: #555;
-    letter-spacing: 0.04em;
-  }
+  gap: 2px;
+  min-width: 0;
 }
 
-.changelog-divider {
-  border: none;
-  border-top: 1px solid #000;
-  margin: 12px 0;
+.credits-name {
+  overflow: hidden;
+  font-size: 1.05rem;
+  font-weight: bold;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-// ─── Essays block ────────────────────────────────────────────────────────────
-
-.front-essays {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 16px;
-
-  &--1 {
-    grid-template-columns: 1fr;
-  }
-  &--2 {
-    grid-template-columns: repeat(2, 1fr);
-  }
-  &--3 {
-    grid-template-columns: repeat(3, 1fr);
-  }
-
-  @media screen and (max-width: 700px) {
-    grid-template-columns: 1fr;
-
-    &--1,
-    &--2,
-    &--3 {
-      grid-template-columns: 1fr;
-    }
-  }
-}
-
-.essay-block {
-  &:hover {
-    background: #fff;
-  }
-}
-
-// ─── Acknowledgements block ──────────────────────────────────────────────────
-
-.acknowledgements-block {
-  &:hover {
-    background: #fff;
-  }
-  .section-label {
-    font-size: 0.75rem;
-    font-family: Georgia, serif;
-    letter-spacing: 0.18em;
-    text-transform: uppercase;
-    color: #555;
-    margin-bottom: 6px;
-  }
-
-  .block-rule {
-    border: none;
-    border-top: 2px solid #000;
-    margin: 0 0 14px;
-  }
-}
-
-.acknowledgements-grid {
-  column-count: 2;
-  column-gap: 20px;
-  margin-bottom: 14px;
-
-  .acknowledgement-name {
-    display: block;
-    font-size: 1rem;
-    font-weight: bold;
-    line-height: 1.4;
-  }
-}
-
-.acknowledgements-section {
-  margin-bottom: 32px;
-
-  &:last-child {
-    margin-bottom: 0;
-  }
-}
-
-.acknowledgements-heading {
-  font-family: Georgia, serif;
+.credits .credits-stories {
   font-size: 0.8rem;
-  font-weight: 700;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-  margin: 0 0 10px;
+  letter-spacing: 0.04em;
+  color: #666;
+
+  &:hover {
+    color: #000;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
 }
 
-.acknowledgements-full-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr 1fr;
-  gap: 10px;
+// Editors run the paper, so they get bigger portraits.
+.credits-people--lead {
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
 
-  .acknowledgement-name {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    min-width: 0;
-    padding: 8px 12px;
-    border: 2px solid #000;
-    border-radius: 10px;
-    background: #fff;
-    font-size: 1.05rem;
-    line-height: 1.4;
-
-    // Avatars stay muted until the box is hovered. The filter sits on the box
-    // rather than the image so that dark mode's own invert on <img> still
-    // applies underneath it; the box's text is black, so graying it is a no-op.
-    filter: grayscale(1);
-    transition: filter 0.15s ease;
-
-    &:hover,
-    &:focus-within {
-      filter: grayscale(0);
-    }
-
-    // The mention is the only text in the box, so let it take the space left
-    // over and trim rather than push the avatar around.
-    .slack_user {
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
+  .credits-avatar {
+    width: 64px;
+    height: 64px;
   }
 
-  .acknowledgement-avatar {
-    flex: 0 0 auto;
-    width: 32px;
-    height: 32px;
-    border: 1px solid #000;
-    border-radius: 6px;
-    object-fit: cover;
-    background: #e8e8e0;
+  .credits-name {
+    font-size: 1.2rem;
+  }
+}
+
+@media (max-width: 800px) {
+  .credits-section {
+    grid-template-columns: 1fr;
+    gap: 20px;
+    padding: 28px 0 36px;
   }
 
-  @media screen and (max-width: 600px) {
-    grid-template-columns: 1fr 1fr;
+  .credits-aside {
+    position: static;
+  }
+}
+
+@media (max-width: 600px) {
+  .credits {
+    --credits-gutter: 16px;
+    margin-top: 28px;
+  }
+
+  .credits-people {
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 18px 16px;
   }
 }
 
@@ -1130,7 +1627,7 @@ a {
 
 .site-footer {
   border-top: 3px double #000;
-  background-color: #fff;
+  background-color: $paper;
   color: #555;
   font-size: 0.8rem;
   text-align: center;
@@ -1164,6 +1661,10 @@ html.dark-mode {
   .site-title img {
     filter: none;
   }
+
+  .footer-logo-img {
+    filter: none;
+  }
 }
 
 @media (prefers-color-scheme: dark) {
@@ -1178,6 +1679,10 @@ html.dark-mode {
     }
 
     .site-title img {
+      filter: none;
+    }
+
+    .footer-logo-img {
       filter: none;
     }
 
@@ -1288,27 +1793,6 @@ html.dark-mode mark {
 // ─── Responsive ───────────────────────────────────────────────────────────────
 
 @media (max-width: 700px) {
-  .front-top {
-    grid-template-columns: 1fr;
-  }
-  .front-bottom,
-  .front-bottom--3 {
-    grid-template-columns: repeat(2, 1fr);
-  }
-  .front-changelog {
-    grid-template-columns: 1fr;
-  }
-  .front-slack-columns {
-    gap: 20px;
-  }
-  .slack-column-row-items {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-
-    &--1 {
-      grid-template-columns: 1fr;
-    }
-  }
-
   .site-title {
     font-size: 1.8rem;
   }
@@ -1359,8 +1843,134 @@ $slack-link-bg-hover: rgba(18, 100, 163, 0.2);
 }
 
 // Restore color for all Slack entities while their containing card is hovered.
+// The homepage has no boxed cards, so each story and list counts as one.
 .front-block:hover .slack_user,
 .front-block:hover .slack_channel,
-.front-block:hover .emoji {
+.front-block:hover .emoji,
+.front-lead:hover .slack_user,
+.front-lead:hover .slack_channel,
+.front-lead:hover .emoji,
+.opinion-item:hover .slack_user,
+.opinion-item:hover .slack_channel,
+.opinion-item:hover .emoji,
+.slack-column-block:hover .slack_user,
+.slack-column-block:hover .slack_channel,
+.slack-column-block:hover .emoji,
+.front-pair-col:hover .slack_user,
+.front-pair-col:hover .slack_channel,
+.front-pair-col:hover .emoji {
   filter: grayscale(0%) !important;
+}
+
+// Profile pictures get their colour back with the name beside them, or with
+// the story or list they are in.
+.byline:hover .byline-avatar,
+.acknowledgement-name:hover .byline-avatar,
+.credits-person:hover .byline-avatar,
+.front-block:hover .byline-avatar,
+.front-lead:hover .byline-avatar,
+.opinion-item:hover .byline-avatar,
+.slack-column-block:hover .byline-avatar,
+.front-pair-col:hover .byline-avatar {
+  filter: none;
+}
+
+// ─── Page transitions ────────────────────────────────────────────────────────
+// The page swaps without animating (<html transition:animate="none">). Only
+// the title shared by the two pages moves, from where it was to where it
+// lands, the way the persisted newswire ticker carries across navigation,
+// and the matching excerpt or article body rises into place with it.
+// BaseLayout's script gives them the "carried" and "carried-excerpt" classes.
+
+// The page itself is never snapshotted: it doesn't animate, so the browser
+// can show the live new page under the carried pieces. A full-page snapshot
+// costs a lot of memory on phones, and iOS can paint it blank (white) for
+// the length of the transition.
+:root {
+  view-transition-name: none;
+}
+
+::view-transition-group(*.carried) {
+  animation-duration: var(--carry-duration, 0.32s);
+  animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
+}
+
+// Only the destination title is drawn. It starts at the clicked title's
+// place and width and scales into its own, so there is one copy of the words
+// throughout. Cross-fading two copies left a ghost: they scale by their box
+// widths, which don't match the text, so the copies drift apart.
+::view-transition-old(*.carried) {
+  animation: none;
+  opacity: 0;
+}
+
+::view-transition-new(*.carried) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+// Excerpt pieces (a card's excerpt, or the article paragraphs it showed)
+// are moved by BaseLayout's script: each flies from where its words were on
+// the page being left. The outgoing copy is dropped and the incoming one
+// fades in, so the words are never doubled.
+::view-transition-group(*.carried-excerpt) {
+  animation: none;
+}
+
+::view-transition-old(*.carried-excerpt) {
+  animation: none;
+  opacity: 0;
+}
+
+::view-transition-new(*.carried-excerpt) {
+  width: auto;
+  height: auto;
+  mix-blend-mode: normal;
+  animation: excerpt-in var(--carry-duration, 0.32s) cubic-bezier(0.2, 0, 0, 1)
+    both;
+}
+
+@keyframes excerpt-in {
+  from {
+    opacity: 0.5;
+  }
+}
+
+// Dark mode inverts the page with a filter on <html>, and Chrome draws the
+// destination snapshots without it, so give them the same filter.
+html.dark-mode {
+  &::view-transition-new(*.carried),
+  &::view-transition-new(*.carried-excerpt) {
+    filter: invert(1) hue-rotate(180deg);
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  html:not(.light-mode):not(.dark-mode) {
+    &::view-transition-new(*.carried),
+    &::view-transition-new(*.carried-excerpt) {
+      filter: invert(1) hue-rotate(180deg);
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*.carried),
+  ::view-transition-old(*.carried),
+  ::view-transition-new(*.carried),
+  ::view-transition-new(*.carried-excerpt) {
+    animation: none !important;
+  }
+}
+
+// Emoji are images, which dark mode inverts back (see the html.dark-mode rules
+// above). Their filter has to keep that inversion, or the color is wrong.
+html.dark-mode .front-block:hover .emoji {
+  filter: invert(1) hue-rotate(180deg) grayscale(0%) !important;
+}
+
+@media (prefers-color-scheme: dark) {
+  html:not(.light-mode):not(.dark-mode) .front-block:hover .emoji {
+    filter: invert(1) hue-rotate(180deg) grayscale(0%) !important;
+  }
 }

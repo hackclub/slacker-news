@@ -1,12 +1,16 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
+import { bylineTransitionName, excerptTransitionName, titleTransitionName } from "../lib/transitions";
 import { getPosts, getSiteConfig } from "../lib/content";
 import { cmsEnabled } from "#content-source";
 import { getMarkdownColumnArticles, MARKDOWN_COLUMNS } from "../lib/indigest";
 import SlackMention from "../components/SlackMention.astro";
+import SlackAvatar from "../components/SlackAvatar.astro";
 import SlackMrkdwnBody from "../components/SlackMrkdwnBody.astro";
 import StoryPage from "../components/StoryPage.astro";
 import SubmitFollowUp from "../components/SubmitFollowUp.astro";
+import Comments from "../components/Comments.astro";
+import CommentsHash from "../components/CommentsHash.astro";
 
 // Articles published from Slack into the markdown columns. Markdown posts are
 // prerendered by [...slug].astro, which Astro tries first, so only paths it
@@ -73,15 +77,15 @@ const authorId = found?.article.author?.match(/^<?@?([UW][A-Z0-9]+)(?:\|[^>]*)?>
     >
       <article class="story-page slack-story-page">
         <header class="story-header">
-          <h1 class="story-title">{found.article.title}</h1>
+          <h1 class="story-title" data-vt-title={titleTransitionName(Astro.url.pathname)}>{found.article.title}</h1>
           <div class="story-meta">
             <span class="story-category">
               <a class="page-link" href={`/${found.article.column}/`}>{found.article.column.toUpperCase()}</a>
             </span>
-            <span class="story-author">
+            <span class="story-author" data-vt-byline={bylineTransitionName(Astro.url.pathname)}>
               By {authorId
-                ? <SlackMention name="" id={authorId} />
-                : found.article.author ?? <SlackMention name={found.message.userName || found.message.userId} id={found.message.userId} />}
+                ? <><SlackAvatar id={authorId} /><SlackMention name="" id={authorId} /></>
+                : found.article.author ?? <><SlackAvatar id={found.message.userId} /><SlackMention name={found.message.userName || found.message.userId} id={found.message.userId} /></>}
             </span>
             {!Number.isNaN(found.article.date.getTime()) && (
               <>
@@ -97,11 +101,14 @@ const authorId = found?.article.author?.match(/^<?@?([UW][A-Z0-9]+)(?:\|[^>]*)?>
           <hr class="story-rule" />
         </header>
 
-        <div class="story-body">
+        <div class="story-body" data-vt-body={excerptTransitionName(Astro.url.pathname)}>
           <SlackMrkdwnBody text={found.message.formattedText || found.message.text} />
         </div>
 
         <SubmitFollowUp />
+
+        <Comments articleKey={found.article.url} />
+        <CommentsHash />
 
         <footer class="story-footer">
           <a href="/">&larr; Back to front page</a>

@@ -23,7 +23,7 @@ const closed = polls.filter((poll) => poll.status === "closed");
       open.length > 0 && (
         <div class="polls-list">
           {open.map((poll) => (
-            <div class="front-block poll-block">
+            <div class="poll-box">
               <PollCard poll={poll} compact />
             </div>
           ))}
@@ -37,7 +37,7 @@ const closed = polls.filter((poll) => poll.status === "closed");
           <hr class="section-rule" />
           <div class="polls-list">
             {closed.map((poll) => (
-              <div class="front-block poll-block">
+              <div class="poll-box">
                 <PollCard poll={poll} compact />
               </div>
             ))}
