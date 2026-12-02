@@ -565,13 +565,30 @@ export function linkedStories(
   return (slugs ?? []).flatMap((slug): LinkedStory[] => {
     const post = posts.find((entry) => entry.slug === slug);
     if (post) {
-      return [{ slug, title: post.title, url: post.url, authors: post.author, slackIds: post.authorSlackIds }];
+      return [
+        {
+          slug,
+          title: post.title,
+          url: post.url,
+          authors: post.author,
+          slackIds: post.authorSlackIds,
+        },
+      ];
     }
     const changelog = changelogs.find(
-      (entry): entry is LongChangelogEntry => entry.kind === "long" && entry.slug === slug,
+      (entry): entry is LongChangelogEntry =>
+        entry.kind === "long" && entry.slug === slug,
     );
     if (changelog) {
-      return [{ slug, title: changelog.title, url: changelog.url, authors: changelog.author, slackIds: changelog.slackIds }];
+      return [
+        {
+          slug,
+          title: changelog.title,
+          url: changelog.url,
+          authors: changelog.author,
+          slackIds: changelog.slackIds,
+        },
+      ];
     }
     return [];
   });
