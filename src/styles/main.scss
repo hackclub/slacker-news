@@ -1005,8 +1005,8 @@ $credits-max: 1040px;
 
 .credits {
   --credits-gutter: 48px;
-  margin: 40px calc(50% - min(#{$credits-max} / 2, 50vw - var(--credits-gutter)))
-    80px;
+  margin: 40px
+    calc(50% - min(#{$credits-max} / 2, 50vw - var(--credits-gutter))) 80px;
 }
 
 .credits-head {
@@ -1085,7 +1085,11 @@ $credits-max: 1040px;
 
   &--blank {
     display: block;
-    background-image: radial-gradient(circle, rgb(0 0 0 / 0.16) 1.2px, transparent 1.5px);
+    background-image: radial-gradient(
+      circle,
+      rgb(0 0 0 / 0.16) 1.2px,
+      transparent 1.5px
+    );
     background-size: 6px 6px;
   }
 }

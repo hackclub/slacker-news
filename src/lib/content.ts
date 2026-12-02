@@ -522,9 +522,16 @@ export async function getAcknowledgementGroups(): Promise<AcknowledgementGroups>
 export async function getStoryCounts(): Promise<Map<string, number>> {
   const counts = new Map<string, number>();
   for (const post of await getPosts()) {
-    const bylines = Array.isArray(post.author) ? post.author : post.author ? [post.author] : [];
-    const handles = new Set(bylines.flatMap(splitAuthors).map(normalizeHandle).filter(Boolean));
-    for (const handle of handles) counts.set(handle, (counts.get(handle) ?? 0) + 1);
+    const bylines = Array.isArray(post.author)
+      ? post.author
+      : post.author
+        ? [post.author]
+        : [];
+    const handles = new Set(
+      bylines.flatMap(splitAuthors).map(normalizeHandle).filter(Boolean),
+    );
+    for (const handle of handles)
+      counts.set(handle, (counts.get(handle) ?? 0) + 1);
   }
   return counts;
 }
