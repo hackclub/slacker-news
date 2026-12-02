@@ -123,5 +123,10 @@
   {
     "name": "@ren",
     "slackId": "U081SNW7JUA"
+  },
+    {
+    "name": "@h",
+    "slackId": "U07D46XNUPR",
+    "roles": ["technical"]
   }
 ]
