@@ -1965,12 +1965,58 @@ html.dark-mode {
 
 // Emoji are images, which dark mode inverts back (see the html.dark-mode rules
 // above). Their filter has to keep that inversion, or the color is wrong.
-html.dark-mode .front-block:hover .emoji {
-  filter: invert(1) hue-rotate(180deg) grayscale(0%) !important;
+// Every container that drops an emoji's grey on hover (above) needs it, not
+// only .front-block, or an emoji turns inside out when the pointer reaches it.
+html.dark-mode {
+  .front-block:hover .emoji,
+  .front-lead:hover .emoji,
+  .opinion-item:hover .emoji,
+  .slack-column-block:hover .emoji,
+  .front-pair-col:hover .emoji {
+    filter: invert(1) hue-rotate(180deg) grayscale(0%) !important;
+  }
 }
 
 @media (prefers-color-scheme: dark) {
-  html:not(.light-mode):not(.dark-mode) .front-block:hover .emoji {
-    filter: invert(1) hue-rotate(180deg) grayscale(0%) !important;
+  html:not(.light-mode):not(.dark-mode) {
+    .front-block:hover .emoji,
+    .front-lead:hover .emoji,
+    .opinion-item:hover .emoji,
+    .slack-column-block:hover .emoji,
+    .front-pair-col:hover .emoji {
+      filter: invert(1) hue-rotate(180deg) grayscale(0%) !important;
+    }
+  }
+}
+
+// ─── Full colour (?color) ────────────────────────────────────────────────────
+// Slack entities (emoji, profile pictures, @mentions, #channels), the footer
+// logo and video stills are grey until hovered. Adding ?color to a URL turns
+// the grey off everywhere; see applyColor in BaseLayout.astro. Dark mode keeps
+// its re-inversion of images.
+html.full-color {
+  .emoji,
+  .byline-avatar,
+  .slack_user,
+  .slack_channel,
+  .footer-hc-inline,
+  .video-embed-thumb {
+    filter: none !important;
+  }
+
+  &.dark-mode {
+    .emoji,
+    .video-embed-thumb {
+      filter: invert(1) hue-rotate(180deg) !important;
+    }
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  html.full-color:not(.light-mode):not(.dark-mode) {
+    .emoji,
+    .video-embed-thumb {
+      filter: invert(1) hue-rotate(180deg) !important;
+    }
   }
 }
