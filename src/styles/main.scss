@@ -385,7 +385,8 @@ $front-max: 1332px;
 .front-lead {
   display: flex;
   flex-direction: column;
-  padding: 32px 32px 30px;
+  --lead-pad-x: 32px;
+  padding: 32px var(--lead-pad-x) 30px;
   background: $card-bg;
   border: $card-border;
   border-radius: $card-radius;
@@ -393,7 +394,7 @@ $front-max: 1332px;
 
   // The picture runs to the box's edges.
   .headline-media {
-    margin: -32px -32px 28px;
+    margin: -32px calc(-1 * var(--lead-pad-x)) 28px;
     overflow: hidden;
     border-bottom: $card-border;
     background: #e8e8e2;
@@ -499,7 +500,7 @@ $front-max: 1332px;
   background: $card-bg;
   border: $card-border;
   border-radius: $card-radius;
-  padding: 22px 24px;
+  padding: 22px var(--card-pad-x, 24px);
   overflow: hidden;
 
   &:hover {
@@ -644,6 +645,21 @@ $front-max: 1332px;
     font-weight: bold;
     line-height: 1.9;
     overflow-wrap: anywhere;
+  }
+}
+
+// Wide screens: text as wide as before the boxes, in every row. The front is
+// $front-max wide from here up. A row of N cards has boxes
+// (1332 - 16(N-1)) / N wide, and its text was (1200 - 40(N-1)) / N, so each
+// card's side padding is what is left over: 54px / N + 10.5px (24px for four
+// across, 37.5px for two). The lead's box is 869px for 764px of text.
+@media (min-width: #{$front-max + 96px}) {
+  .front-grid {
+    --card-pad-x: calc(54px / var(--front-grid-columns, 4) + 10.5px);
+  }
+
+  .front-lead {
+    --lead-pad-x: 51px;
   }
 }
 
