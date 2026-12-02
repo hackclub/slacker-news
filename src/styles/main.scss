@@ -226,7 +226,12 @@ $card-bg-hover: #f1f1ea;
 // archive link sit in a left margin, its stories fill the right. Sections are
 // set apart by one hairline and generous vertical space.
 
-$front-max: 1200px;
+// The measure the text had before the boxes (1200px) plus what the boxes take:
+// each card's side padding and outline come off its text width, so the page
+// grows to give the text back. Four cards across: 4 x (270px text + 51px box)
+// + 3 x 16px gaps. The opinion column is 380px of text + 51px.
+$box-inset: 51px; // 24px padding + 1.5px outline, each side
+$front-max: 1332px;
 
 .newspaper-front {
   // Escape the narrow .wrapper without touching the shared layout.
@@ -371,7 +376,7 @@ $front-max: 1200px;
 
 .front-top {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 380px;
+  grid-template-columns: minmax(0, 1fr) #{380px + $box-inset};
   gap: 32px;
   align-items: stretch;
   padding-bottom: 56px;
@@ -481,7 +486,7 @@ $front-max: 1200px;
 .front-grid {
   display: grid;
   grid-template-columns: repeat(var(--front-grid-columns, 4), minmax(0, 1fr));
-  gap: 24px;
+  gap: 16px;
 
   &--2 {
     --front-grid-columns: 2;
@@ -646,7 +651,7 @@ $front-max: 1200px;
 
 @media (max-width: 1100px) {
   .front-top {
-    grid-template-columns: minmax(0, 1fr) 300px;
+    grid-template-columns: minmax(0, 1fr) #{300px + $box-inset};
     gap: 48px;
   }
 
