@@ -130,9 +130,19 @@ export const archiveHtml = (docs: SearchDocument[]) => {
   return docs
     .map((doc) => {
       const label = monthLabel(doc.date);
-      const heading = label === month ? "" : `<h2 class="search-month">${escapeHtml(label)}</h2>`;
+      const heading =
+        label === month
+          ? ""
+          : `<h2 class="search-month">${escapeHtml(label)}</h2>`;
       month = label;
-      return heading + cardHtml(doc, escapeHtml(doc.title), escapeHtml(truncateWords(doc.excerpt, 30)));
+      return (
+        heading +
+        cardHtml(
+          doc,
+          escapeHtml(doc.title),
+          escapeHtml(truncateWords(doc.excerpt, 30)),
+        )
+      );
     })
     .join("");
 };

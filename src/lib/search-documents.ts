@@ -1,4 +1,9 @@
-import { getChangelogEntries, getPosts, type LongChangelogEntry, type Post } from "./content";
+import {
+  getChangelogEntries,
+  getPosts,
+  type LongChangelogEntry,
+  type Post,
+} from "./content";
 import { getSlackColumns, getIndigestMessages } from "./indigest";
 import {
   buildSearchIndex,
