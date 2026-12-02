@@ -1,11 +1,13 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
+import { bylineTransitionName, excerptTransitionName, readingTimeTransitionName, titleTransitionName } from "../lib/transitions";
 import AuthorList from "../components/AuthorList.astro";
 import SubmitFollowUp from "../components/SubmitFollowUp.astro";
 import Comments from "../components/Comments.astro";
 import CommentsSkeleton from "../components/CommentsSkeleton.astro";
 import CommentsHash from "../components/CommentsHash.astro";
-import { formatStoryDate, getPosts, getChangelogEntries, getSiteConfig, type LongChangelogEntry } from "../lib/content";
+import { formatStoryDate, getPosts, getChangelogEntries, getSiteConfig, linkedStories, type LongChangelogEntry } from "../lib/content";
+import Byline from "../components/Byline.astro";
 import { render } from "astro:content";
 
 export const prerender = true;
@@ -21,7 +23,6 @@ export async function getStaticPaths() {
 const site = await getSiteConfig();
 const allPosts = await getPosts();
 const allChangelogs = await getChangelogEntries();
-const longChangelogs = allChangelogs.filter((e): e is LongChangelogEntry => e.kind === "long");
 const slugParam = Astro.props?.slug ?? Astro.params.slug;
 const slug = Array.isArray(slugParam)
   ? slugParam.join("/")
@@ -40,23 +41,10 @@ if (!post) {
 
 const { Content } = await render(post.entry);
 
-function resolveReference(targetSlug: string) {
-  const targetPost = allPosts.find((p) => p.slug === targetSlug);
-  if (targetPost) return { slug: targetPost.slug, title: targetPost.title, url: targetPost.url };
-  const targetChangelog = longChangelogs.find((c) => c.slug === targetSlug);
-  if (targetChangelog) return { slug: targetChangelog.slug, title: targetChangelog.title, url: targetChangelog.url };
-  return null;
-}
-
-const responseLinks =
-  post.responseTo
-    ?.map((s) => resolveReference(s))
-    .filter((link): link is NonNullable<typeof link> => Boolean(link)) ?? [];
-
-const followUpLinks =
-  post.followUpTo
-    ?.map((s) => resolveReference(s))
-    .filter((link): link is NonNullable<typeof link> => Boolean(link)) ?? [];
+const responseLinks = linkedStories(post.responseTo, allPosts, allChangelogs);
+const followUpLinks = linkedStories(post.followUpTo, allPosts, allChangelogs);
+const responsesLinks = linkedStories(post.responses?.map((ref) => ref.slug), allPosts, allChangelogs);
+const followUpsLinks = linkedStories(post.followUps?.map((ref) => ref.slug), allPosts, allChangelogs);
 ---
 
 <BaseLayout
@@ -71,7 +59,7 @@ const followUpLinks =
 >
   <article class="story-page">
     <header class="story-header">
-      <h1 class="story-title">{post.title}</h1>
+      <h1 class="story-title" data-vt-title={titleTransitionName(Astro.url.pathname)}>{post.title}</h1>
       <div class="story-meta">
         {
           post.category && (
@@ -84,14 +72,14 @@ const followUpLinks =
         }
         {
           post.author && (
-            <span class="story-author">
+            <span class="story-author" data-vt-byline={bylineTransitionName(Astro.url.pathname)}>
               By <AuthorList authors={post.author} slackIds={post.authorSlackIds} />
             </span>
           )
         }
         {post.author && " — "}
         <time>{formatStoryDate(new Date(post.date))}</time>
-        <span class="story-reading-time"> &middot; {post.readingTime} min read</span>
+        <span class="story-reading-time"> &middot; <span data-vt-reading-time={readingTimeTransitionName(Astro.url.pathname)}>{post.readingTime} min read</span></span>
       </div>
       <hr class="story-rule" />
     </header>
@@ -103,7 +91,8 @@ const followUpLinks =
           <ul class="response-links">
             {responseLinks.map((link) => (
               <li>
-                <a href={link.url}>{link.title}</a>
+                <a class="linked-story-title" href={link.url} data-vt-title={titleTransitionName(link.url)}>{link.title}</a>
+                {" "}<Byline authors={link.authors} slackIds={link.slackIds} href={link.url} />
               </li>
             ))}
           </ul>
@@ -118,7 +107,8 @@ const followUpLinks =
           <ul class="followup-links">
             {followUpLinks.map((link) => (
               <li>
-                <a href={link.url}>{link.title}</a>
+                <a class="linked-story-title" href={link.url} data-vt-title={titleTransitionName(link.url)}>{link.title}</a>
+                {" "}<Byline authors={link.authors} slackIds={link.slackIds} href={link.url} />
               </li>
             ))}
           </ul>
@@ -127,13 +117,14 @@ const followUpLinks =
     }
 
     {
-      post.responses && post.responses.length > 0 && (
+      responsesLinks.length > 0 && (
         <div class="story-responses-banner">
           <strong>Responses to this piece:</strong>
           <ul class="response-links">
-            {post.responses.map((resp) => (
+            {responsesLinks.map((link) => (
               <li>
-                <a href={resp.url}>{resp.title}</a>
+                <a class="linked-story-title" href={link.url} data-vt-title={titleTransitionName(link.url)}>{link.title}</a>
+                {" "}<Byline authors={link.authors} slackIds={link.slackIds} href={link.url} />
               </li>
             ))}
           </ul>
@@ -142,13 +133,14 @@ const followUpLinks =
     }
 
     {
-      post.followUps && post.followUps.length > 0 && (
+      followUpsLinks.length > 0 && (
         <div class="story-followups-banner">
           <strong>Follow-ups to this piece:</strong>
           <ul class="followup-links">
-            {post.followUps.map((fu) => (
+            {followUpsLinks.map((link) => (
               <li>
-                <a href={fu.url}>{fu.title}</a>
+                <a class="linked-story-title" href={link.url} data-vt-title={titleTransitionName(link.url)}>{link.title}</a>
+                {" "}<Byline authors={link.authors} slackIds={link.slackIds} href={link.url} />
               </li>
             ))}
           </ul>
@@ -156,7 +148,7 @@ const followUpLinks =
       )
     }
 
-    <div class="story-body">
+    <div class="story-body" data-vt-body={excerptTransitionName(Astro.url.pathname)}>
       <Content />
     </div>
 
