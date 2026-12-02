@@ -20,6 +20,14 @@ import { portableTextBlocks } from "../rich/blocks.mjs";
 import { portableTextToPlain } from "../rich/plain";
 import { readHits, searchUrl } from "../rich/slack-search";
 import type { SlackKind } from "../rich/slack-search";
+import {
+  Loops,
+  newsletterLists,
+  newsletterMode,
+  sendArticle,
+  type NewsletterArticle,
+  type NewsletterRecord,
+} from "./newsletter";
 import type { PollRecord } from "./poll-votes";
 import { findAnchor, type Anchor } from "./anchors";
 import {
@@ -1888,6 +1896,97 @@ async function runPolls(ctx: Ctx) {
 }
 
 // ---------------------------------------------------------------------------
+// Newsletters
+//
+// A published article is emailed to the Loops mailing list of its category
+// (LOOPS_NEWSLETTER_LISTS, as on the site). newsletter.ts has the steps and
+// the open questions. A failed step is kept in `newsletters` and tried again
+// by the same task that runs the polls.
+// ---------------------------------------------------------------------------
+
+/** Where the article is on the site: its category, then its slug. */
+async function newsletterArticle(
+  ctx: Ctx,
+  id: string,
+): Promise<{ article: NewsletterArticle; slug: string } | undefined> {
+  const item = await ctx.content.get("posts", id);
+  if (!item || item.status !== "published" || !item.slug) return;
+  // SQLite hands booleans back as 0 or 1. Members-only articles are not for
+  // people who are not signed in, and an email reaches them.
+  const flag = (value: unknown) => value === true || value === 1;
+  if (flag(item.data.members_only)) return;
+  if (item.data.newsletter === false || item.data.newsletter === 0) return;
+  const terms = await ctx.taxonomies?.getEntryTerms("posts", id, {
+    taxonomy: "category",
+  });
+  const column = terms?.[0]?.slug;
+  if (!column) return;
+  return {
+    slug: item.slug,
+    article: {
+      title: String(item.data.title ?? item.slug),
+      excerpt: String(item.data.excerpt ?? ""),
+      url: ctx.url(`/${column}/${item.slug}/`),
+      column,
+    },
+  };
+}
+
+/** Sends an article's newsletter, or carries on with one that stopped. */
+async function sendNewsletter(ctx: Ctx, id: string) {
+  try {
+    const mode = newsletterMode(await ctx.settings.get("newsletterMode"));
+    const base = process.env.LOOPS_API_URL;
+    const key = process.env.LOOPS_API_KEY;
+    if (mode === "off" || !base || !key) return;
+    const found = await newsletterArticle(ctx, id);
+    if (!found) return;
+    const listId = newsletterLists(process.env.LOOPS_NEWSLETTER_LISTS).get(
+      found.article.column,
+    );
+    if (!listId) return;
+    const record = (await ctx.storage.newsletters.get(
+      id,
+    )) as NewsletterRecord | null;
+    if (record?.done) return;
+    const done = await sendArticle(
+      new Loops((url, init) => fetch(url, init), base, key),
+      { mode, listId, slug: found.slug, article: found.article, record },
+      (saved) => ctx.storage.newsletters.put(id, saved),
+    );
+    // The first line of a review thread is the article's message in Slack.
+    if (done.done)
+      await toChannel(
+        ctx,
+        id,
+        mode === "send"
+          ? `Newsletter sent to the ${found.article.column} list: ${found.article.title}`
+          : `Newsletter draft ready in Loops for the ${found.article.column} list: ${found.article.title}. An editor sends it from Loops.`,
+      );
+    else
+      ctx.log.warn("Newsletter not sent yet", {
+        article: found.slug,
+        error: done.error,
+      });
+  } catch (error) {
+    ctx.log.warn("Could not send the newsletter", { error: String(error) });
+  }
+}
+
+/** Tries again for the articles whose newsletter stopped part way. */
+async function retryNewsletters(ctx: Ctx) {
+  try {
+    // Few articles are emailed in a day, so the unfinished ones are found by
+    // looking, not by an index on a flag.
+    const { items } = await ctx.storage.newsletters.query({ limit: 100 });
+    for (const row of items as { id: string; data: NewsletterRecord }[])
+      if (!row.data.done) await sendNewsletter(ctx, row.id);
+  } catch (error) {
+    ctx.log.warn("Could not retry the newsletters", { error: String(error) });
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Profile
 //
 // Anyone signed in may change their own display name, bio and picture on the
@@ -2152,6 +2251,8 @@ export function createPlugin() {
       polls: { indexes: [] },
       // One row for each person's vote in a poll, written by the site.
       pollVotes: { indexes: [] },
+      // How far each article's newsletter got, so a retry does not send twice.
+      newsletters: { indexes: [] },
     },
     admin: {
       settingsSchema: {
@@ -2215,6 +2316,18 @@ export function createPlugin() {
           description:
             "Post each step of a review to the channel, under the article's message: sent for review, changes requested, approvals, published.",
           default: true,
+        },
+        newsletterMode: {
+          type: "select",
+          label: "Newsletters",
+          description:
+            "What happens when an article is published to a category that has a Loops mailing list (LOOPS_NEWSLETTER_LISTS). Draft: a campaign is made in Loops and an editor presses Send there. Send: the campaign is sent as soon as it is made. Needs LOOPS_API_URL and LOOPS_API_KEY.",
+          options: [
+            { value: "draft", label: "Make a draft in Loops" },
+            { value: "send", label: "Send it" },
+            { value: "off", label: "Do nothing" },
+          ],
+          default: "draft",
         },
         pollNewsChannel: {
           type: "string",
@@ -2334,7 +2447,10 @@ export function createPlugin() {
       },
       cron: {
         handler: async (event, ctx) => {
-          if (event.name === "polls") await runPolls(ctx);
+          if (event.name === "polls") {
+            await runPolls(ctx);
+            await retryNewsletters(ctx);
+          }
         },
       },
       // A submitter's save is cut down to what a submitter may set.
@@ -2402,6 +2518,8 @@ export function createPlugin() {
           const item = await ctx.content?.get(event.collection, id);
           const review = (await ctx.storage.reviews.get(id)) as Review | null;
           await toPeople(ctx, [item?.authorId, review?.submittedBy], "", text);
+          // After the Slack message, so the newsletter's line comes second.
+          if (event.collection === "posts") await sendNewsletter(ctx, id);
         },
       },
       "content:beforePublish": {
