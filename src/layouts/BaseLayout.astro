@@ -404,10 +404,29 @@ const socialImageAlt = openGraphImageAlt ?? `${siteTitle} social preview`;
     </noscript>
     <script is:inline>
       (function () {
+        // Full colour is opt-in: add ?color to any URL. It then sticks for the
+        // rest of the tab's session, since the router drops the query on
+        // navigation. ?color=off turns it back off.
+        function applyColor() {
+          var root = document.documentElement;
+          try {
+            var param = new URLSearchParams(location.search).get("color");
+            if (param === "off" || param === "0" || param === "false") {
+              sessionStorage.removeItem("full-color");
+            } else if (param !== null) {
+              sessionStorage.setItem("full-color", "1");
+            }
+            root.classList.toggle("full-color", sessionStorage.getItem("full-color") === "1");
+          } catch (_error) {
+            root.classList.toggle("full-color", /[?&]color(=|&|$)/.test(location.search));
+          }
+        }
+
         function applyTheme() {
           var root = document.documentElement;
           root.classList.remove("no-js");
           root.classList.add("js");
+          applyColor();
 
           try {
             var storedPreference = localStorage.getItem("dark-mode");
