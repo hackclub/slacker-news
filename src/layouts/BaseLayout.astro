@@ -75,6 +75,7 @@ const socialImageAlt = openGraphImageAlt ?? `${siteTitle} social preview`;
     <ClientRouter />
     <script>
       import {
+        CARRY_TITLES,
         bylineTransitionName,
         excerptTransitionName,
         readingTimeTransitionName,
@@ -232,6 +233,7 @@ const socialImageAlt = openGraphImageAlt ?? `${siteTitle} social preview`;
       }
 
       document.addEventListener("astro:before-preparation", (event) => {
+        if (!CARRY_TITLES) return;
         generation += 1;
         const { from, to } = event as TransitionBeforePreparationEvent;
         paths = [to.pathname, from.pathname];
@@ -341,6 +343,7 @@ const socialImageAlt = openGraphImageAlt ?? `${siteTitle} social preview`;
       }
 
       document.addEventListener("astro:before-swap", (event) => {
+        if (!CARRY_TITLES) return;
         const { newDocument, viewTransition } = event as TransitionBeforeSwapEvent;
         nameCarried(newDocument);
         // Measuring and flying are extras: if either fails in some browser,
