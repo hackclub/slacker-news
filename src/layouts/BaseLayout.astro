@@ -523,13 +523,12 @@ const socialImageAlt = openGraphImageAlt ?? `${siteTitle} social preview`;
             <a class="page-link" href="https://plausible.io/news.hackclub.com">Stats</a>
             <span class="nav-pip js-only">|</span>
             <button class="page-link theme-toggle js-only" id="theme-toggle" type="button">Dark Mode</button>
-              {isAuthenticated ? (
+          </div>
+          {isAuthenticated ? (
             <a class="action-button" href="/auth/logout">Log out</a>
           ) : (
             <a class="action-button" href={`/auth/login?returnTo=${encodeURIComponent(authReturnTo)}`}>Log in</a>
           )}
-
-          </div>
         </nav>
       </div>
       <div id="news-ticker" transition:persist="news-ticker">
