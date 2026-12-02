@@ -86,6 +86,7 @@ const pollOldClasses = POLL_QUESTIONS.map(({ key, oldClass }) => ({ key, oldClas
         titleTransitionName,
       } from "../lib/transitions";
       import { initStoryPrefetch } from "../lib/story-prefetch";
+      import { themeWipe } from "../lib/theme-wipe";
       import type {
         TransitionBeforePreparationEvent,
         TransitionBeforeSwapEvent,
@@ -95,6 +96,7 @@ const pollOldClasses = POLL_QUESTIONS.map(({ key, oldClass }) => ({ key, oldClas
       // Module scripts run once, and the listeners sit on the document, so
       // they keep working across client-side navigations.
       initStoryPrefetch();
+      (window as unknown as { __themeWipe?: typeof themeWipe }).__themeWipe = themeWipe;
 
       // Carry the title, byline, read time and excerpt tied to this
       // navigation: those for the page being opened and for the page being
@@ -605,16 +607,23 @@ const pollOldClasses = POLL_QUESTIONS.map(({ key, oldClass }) => ({ key, oldClas
           var btn = event.target.closest && event.target.closest("#theme-toggle");
           if (!btn) return;
 
-          var root = document.documentElement;
-          root.classList.toggle("dark-mode");
-          var isDark = root.classList.contains("dark-mode");
-          root.classList.toggle("light-mode", !isDark);
-          try {
-            localStorage.setItem("dark-mode", String(isDark));
-          } catch (_error) {
-            // do nothing :)
+          function swap() {
+            var root = document.documentElement;
+            root.classList.toggle("dark-mode");
+            var isDark = root.classList.contains("dark-mode");
+            root.classList.toggle("light-mode", !isDark);
+            try {
+              localStorage.setItem("dark-mode", String(isDark));
+            } catch (_error) {
+              // do nothing :)
+            }
+            updateThemeButtonLabel();
           }
-          updateThemeButtonLabel();
+
+          // The halftone wipe (src/lib/theme-wipe.ts), once its module has
+          // loaded; a plain switch until then.
+          if (window.__themeWipe) window.__themeWipe(btn, swap);
+          else swap();
         });
 
         updateThemeButtonLabel();
