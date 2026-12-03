@@ -128,5 +128,9 @@
     "name": "@h",
     "slackId": "U07D46XNUPR",
     "roles": ["technical"]
+  },
+  {
+    "name": "@ali",
+    "slackId": "U091VPT4KK8"
   }
 ]
