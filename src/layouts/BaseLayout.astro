@@ -3,6 +3,7 @@ import AbacusCounter from "../components/AbacusCounter.astro";
 import SiteFooter from "../components/SiteFooter.astro";
 import NewsTicker from "../components/NewsTicker.astro";
 import { ClientRouter } from "astro:transitions";
+import { LOGGED_IN_COOKIE } from "../lib/comments";
 
 interface Props {
   title?: string;
@@ -605,7 +606,7 @@ const socialImageAlt = openGraphImageAlt ?? `${siteTitle} social preview`;
           {isAuthenticated ? (
             <a class="action-button" href="/auth/logout">Log out</a>
           ) : (
-            <a class="action-button" href={`/auth/login?returnTo=${encodeURIComponent(authReturnTo)}`}>Log in</a>
+            <a class="action-button" id="auth-button" href={`/auth/login?returnTo=${encodeURIComponent(authReturnTo)}`}>Log in</a>
           )}
         </nav>
       </div>
@@ -613,6 +614,22 @@ const socialImageAlt = openGraphImageAlt ?? `${siteTitle} social preview`;
         <NewsTicker />
       </div>
     </header>
+    <script is:inline define:vars={{ cookie: LOGGED_IN_COOKIE }}>
+      // Prerendered pages cannot know who is reading, so they ship a "Log in"
+      // button. The sn_in marker cookie, set at login and while comments load,
+      // turns it into "Log out" for readers who are signed in.
+      (function () {
+        function showLogOut() {
+          var button = document.getElementById("auth-button");
+          if (!button || button.getAttribute("href") === "/auth/logout") return;
+          if (document.cookie.split("; ").indexOf(cookie + "=1") === -1) return;
+          button.setAttribute("href", "/auth/logout");
+          button.textContent = "Log out";
+        }
+        showLogOut();
+        document.addEventListener("astro:after-swap", showLogOut);
+      })();
+    </script>
     <script is:inline>
       (function () {
         var STORAGE_KEY = "news-ticker:collapsed";
