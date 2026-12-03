@@ -734,10 +734,28 @@ $front-max: 1328px;
   margin: 0;
 }
 
+// Shown while a Slack column loads: a pulse of light sweeping across each card.
 .slack-column-placeholder {
   min-height: 140px;
   border-radius: 4px;
-  background: #ecece6;
+  background: linear-gradient(90deg, $paper 25%, #e6e6df 50%, $paper 75%);
+  background-size: 200% 100%;
+  animation: slack-column-loading 1.5s infinite;
+}
+
+@keyframes slack-column-loading {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .slack-column-placeholder {
+    animation: none;
+  }
 }
 
 .slack-auth-prompt p {
