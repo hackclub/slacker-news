@@ -3,7 +3,7 @@
 // poster is the author.
 export interface BylineSource {
   authors?: string | string[];
-  slackIds?: string[];
+  slackIds?: (string | undefined)[];
   slackAuthor?: string;
   slackUserId?: string;
   slackUserName?: string;

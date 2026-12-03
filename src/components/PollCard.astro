@@ -1,0 +1,62 @@
+---
+import type { Poll } from "../lib/content";
+
+interface Props {
+  poll: Poll;
+  /** The homepage block links to the poll; the poll's own page does not. */
+  compact?: boolean;
+}
+
+const { poll, compact = false } = Astro.props;
+
+const format = new Intl.DateTimeFormat("en-US", {
+  dateStyle: "medium",
+  timeStyle: "short",
+  timeZone: "UTC",
+});
+const total = poll.votes?.reduce((sum, count) => sum + count, 0) ?? 0;
+---
+
+<div class="poll-card">
+  <h3 class="poll-question">
+    {compact ? <a href={`/polls/${poll.slug}/`}>{poll.title}</a> : poll.title}
+  </h3>
+  {!compact && poll.description && <p class="poll-description">{poll.description}</p>}
+  <ol class="poll-options">
+    {
+      poll.options.map((option, index) => {
+        const votes = poll.votes?.[index];
+        return (
+          <li class="poll-option">
+            <span class="poll-option-label">{option}</span>
+            {votes !== undefined && (
+              <span class="poll-option-votes">
+                {votes} {votes === 1 ? "vote" : "votes"}
+              </span>
+            )}
+            {votes !== undefined && total > 0 && (
+              <span class="poll-bar" aria-hidden="true">
+                <span class="poll-bar-fill" style={`width: ${Math.round((votes / total) * 100)}%`} />
+              </span>
+            )}
+          </li>
+        );
+      })
+    }
+  </ol>
+  <p class="poll-meta">
+    {
+      poll.status === "open"
+        ? `Open until ${format.format(poll.endsAt)} UTC`
+        : `Closed ${format.format(poll.endsAt)} UTC`
+    }
+    {
+      poll.status === "open" && poll.slackUrl && (
+        <>
+          {" "}&middot;{" "}
+          <a href={poll.slackUrl} target="_blank" rel="noreferrer noopener">Vote in Slack</a>
+        </>
+      )
+    }
+  </p>
+</div>

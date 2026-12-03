@@ -1,6 +1,7 @@
 ---
 import SlackMention from "./SlackMention.astro";
 import SlackAvatar from "./SlackAvatar.astro";
+import { authorHref } from "../lib/content";
 
 interface Props {
   authors: string | string[];
@@ -19,22 +20,26 @@ function normalizeHandle(handle: string): string {
 ---
 
 {
-  authorArray.map((author, index) => (
-    <>
-      {avatars && slackIds?.[index] && <SlackAvatar id={slackIds[index]} />}
-      {slackIds && slackIds[index] ? (
-        <SlackMention
-          name={normalizeHandle(author)}
-          id={slackIds[index]}
-        />
-      ) : (
-        normalizeHandle(author)
-      )}
-      {index < authorArray.length - 1 && (
-        <span>
-          {index === authorArray.length - 2 ? " & " : ", "}
-        </span>
-      )}
-    </>
-  ))
+  authorArray.map((author, index) => {
+    // A name links to its author page; an author known only by Slack ID has
+    // none and keeps the Slack mention.
+    const href = authorHref(author);
+    return (
+      <>
+        {avatars && slackIds?.[index] && <SlackAvatar id={slackIds[index]} />}
+        {href ? (
+          <a href={href} class="author-link">
+            {normalizeHandle(author)}
+          </a>
+        ) : slackIds && slackIds[index] ? (
+          <SlackMention name={normalizeHandle(author)} id={slackIds[index]} />
+        ) : (
+          normalizeHandle(author)
+        )}
+        {index < authorArray.length - 1 && (
+          <span>{index === authorArray.length - 2 ? " & " : ", "}</span>
+        )}
+      </>
+    );
+  })
 }

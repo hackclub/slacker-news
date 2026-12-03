@@ -4,7 +4,8 @@ import SlackRichText from "./SlackRichText.astro";
 import Byline from "./Byline.astro";
 import { excerptTransitionName, titleTransitionName } from "../lib/transitions";
 import { getSlackColumnData, getSlackColumns, firstMetadataValue } from "../lib/indigest";
-import { getPosts } from "../lib/content";
+import PollCard from "./PollCard.astro";
+import { getCurrentPoll, getPosts } from "../lib/content";
 import type { IndigestMessage } from "../lib/indigest";
 import { editionNumbers } from "../lib/editions";
 interface Props {
@@ -25,6 +26,8 @@ const homepageColumns = await Promise.all(
       column.homepageFetchLimit ?? column.homepageLimit ?? column.limit
     ))
 );
+// The open poll sits beside the classifieds, the help-wanted column.
+const currentPoll = await getCurrentPoll();
 const visibleHomepageColumns = homepageColumns.filter((column) => column !== undefined);
 const protectedHomepageColumns = getSlackColumns().filter(
   (column) => column.homepage && column.authRequired && !Astro.locals.user
@@ -45,8 +48,20 @@ function getMessagesPerRow(column: { homepageMessagesPerRow?: number }): number 
 ---
 
 
+  {currentPoll && !visibleHomepageColumns.some((column) => column.column === "classifieds") && (
+    <aside class="front-section poll-aside">
+      <header class="front-section-head">
+        <h2 class="front-section-title"><a href="/polls/">Poll</a></h2>
+        <a class="front-section-more" href="/polls/">All polls &rarr;</a>
+      </header>
+      <div class="front-section-body poll-box">
+        <PollCard poll={currentPoll} compact />
+      </div>
+    </aside>
+  )}
   {visibleHomepageColumns.map((column) => (
   <>
+    <div class:list={["slack-column-with-aside", column.column === "classifieds" && currentPoll && "has-aside"]}>
     <section class="front-section slack-column-row">
       <header class="front-section-head">
         <h2 class="front-section-title"><a href={`/slack/${encodeURIComponent(column.column)}/`}>{column.title}</a></h2>
@@ -86,6 +101,18 @@ function getMessagesPerRow(column: { homepageMessagesPerRow?: number }): number 
       </div>
       
     </section>
+    {column.column === "classifieds" && currentPoll && (
+      <aside class="front-section poll-aside">
+        <header class="front-section-head">
+          <h2 class="front-section-title"><a href="/polls/">Poll</a></h2>
+          <a class="front-section-more" href="/polls/">All polls &rarr;</a>
+        </header>
+        <div class="front-section-body poll-box">
+          <PollCard poll={currentPoll} compact />
+        </div>
+      </aside>
+    )}
+    </div>
     </>
   ))}
   {protectedHomepageColumns.length > 0 && (
