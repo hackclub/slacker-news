@@ -3,6 +3,7 @@ import AbacusCounter from "../components/AbacusCounter.astro";
 import SiteFooter from "../components/SiteFooter.astro";
 import NewsTicker from "../components/NewsTicker.astro";
 import { ClientRouter } from "astro:transitions";
+import { LOGGED_IN_COOKIE } from "../lib/comments";
 
 interface Props {
   title?: string;
@@ -457,6 +458,59 @@ const socialImageAlt = openGraphImageAlt ?? `${siteTitle} social preview`;
       })();
     </script>
     <script is:inline>
+      // Pause animated emoji on the homepage until they, or the card they are
+      // in, are hovered (see "Paused emoji" in main.scss). Each emoji's first
+      // frame is drawn into a canvas beside it; CSS shows the canvas and hides
+      // the animated image. A canvas shows a cross-origin image without needing
+      // CORS; it just can't be read back. Both sit in a span, so hovering the
+      // visible one keeps the pointer over the pair.
+      (function () {
+        function freeze(img) {
+          if (img.hasAttribute("data-still") || img.hasAttribute("data-still-pending")) return;
+          if (!img.complete || !img.naturalWidth) {
+            img.setAttribute("data-still-pending", "");
+            img.addEventListener(
+              "load",
+              function () {
+                img.removeAttribute("data-still-pending");
+                freeze(img);
+              },
+              { once: true }
+            );
+            return;
+          }
+          var canvas = document.createElement("canvas");
+          canvas.width = img.naturalWidth;
+          canvas.height = img.naturalHeight;
+          canvas.getContext("2d").drawImage(img, 0, 0);
+          canvas.className = "emoji-still";
+          canvas.setAttribute("role", "img");
+          canvas.setAttribute("aria-label", img.alt);
+          canvas.title = img.alt;
+          var hold = document.createElement("span");
+          hold.className = "emoji-hold";
+          img.replaceWith(hold);
+          hold.append(img, canvas);
+          img.setAttribute("data-still", "");
+        }
+
+        function run() {
+          var paused = location.pathname === "/";
+          document.documentElement.classList.toggle("emoji-paused", paused);
+          if (paused) document.querySelectorAll("img.emoji").forEach(freeze);
+        }
+
+        run();
+        document.addEventListener("DOMContentLoaded", run);
+        document.addEventListener("astro:after-swap", run);
+        // Slack columns on the homepage arrive after load.
+        new MutationObserver(run).observe(document.documentElement, {
+          childList: true,
+          subtree: true,
+        });
+      })();
+    </script>
+    <script is:inline>
       (function () {
         function updateThemeButtonLabel() {
           var btn = document.getElementById("theme-toggle");
@@ -552,7 +606,7 @@ const socialImageAlt = openGraphImageAlt ?? `${siteTitle} social preview`;
           {isAuthenticated ? (
             <a class="action-button" href="/auth/logout">Log out</a>
           ) : (
-            <a class="action-button" href={`/auth/login?returnTo=${encodeURIComponent(authReturnTo)}`}>Log in</a>
+            <a class="action-button" id="auth-button" href={`/auth/login?returnTo=${encodeURIComponent(authReturnTo)}`}>Log in</a>
           )}
         </nav>
       </div>
@@ -560,6 +614,22 @@ const socialImageAlt = openGraphImageAlt ?? `${siteTitle} social preview`;
         <NewsTicker />
       </div>
     </header>
+    <script is:inline define:vars={{ cookie: LOGGED_IN_COOKIE }}>
+      // Prerendered pages cannot know who is reading, so they ship a "Log in"
+      // button. The sn_in marker cookie, set at login and while comments load,
+      // turns it into "Log out" for readers who are signed in.
+      (function () {
+        function showLogOut() {
+          var button = document.getElementById("auth-button");
+          if (!button || button.getAttribute("href") === "/auth/logout") return;
+          if (document.cookie.split("; ").indexOf(cookie + "=1") === -1) return;
+          button.setAttribute("href", "/auth/logout");
+          button.textContent = "Log out";
+        }
+        showLogOut();
+        document.addEventListener("astro:after-swap", showLogOut);
+      })();
+    </script>
     <script is:inline>
       (function () {
         var STORAGE_KEY = "news-ticker:collapsed";
