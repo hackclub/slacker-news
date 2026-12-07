@@ -15,6 +15,7 @@
  *  - Who may approve, and how many approvals are needed, come from the
  *    plugin's settings and are read each time, so changes apply at once.
  */
+import { requestSiteRebuild } from "./site-rebuild";
 import { definePlugin } from "emdash";
 import { portableTextBlocks } from "../rich/blocks.mjs";
 import { portableTextToPlain } from "../rich/plain";
@@ -2503,9 +2504,15 @@ export function createPlugin() {
             );
         },
       },
+      "content:afterUnpublish": {
+        handler: async () => {
+          requestSiteRebuild();
+        },
+      },
       "content:afterPublish": {
         handler: async (event, ctx) => {
           if (event.collection === "polls") return runPolls(ctx);
+          requestSiteRebuild();
           if (!PANEL_COLLECTIONS.includes(event.collection)) return;
           const id = String(event.content.id ?? "");
           if (!id) return;
