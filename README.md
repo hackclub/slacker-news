@@ -136,6 +136,9 @@ For protected Slack columns, configure these environment variables in the Vercel
 - `INDIGEST_API_KEY` - an Indigest API key scoped to every Slack column's channel. For private RSS links it must also be a delegating key (see below)
 - `RSS_ACCESS_TOKEN` - optional legacy shared token that unlocks every protected column in `/feed.xml`
 
+- `LOOPS_API_URL`, `LOOPS_API_KEY` - the Loops proxy's base URL and bearer token, as Marmalade uses them. Readers subscribe to newsletters on `/feeds/`; Loops holds the subscriptions
+- `LOOPS_NEWSLETTER_LISTS` - comma-separated `column=loopsMailingListId` pairs naming which Slack columns have a newsletter, e.g. `happenings=abc,ship-of-the-week=def`
+
 ### EmDash CMS
 
 The site can read its articles from [EmDash](https://emdashcms.com) instead of
@@ -237,8 +240,9 @@ The plugin's **Newsletters** setting says what happens next:
   that call alone sends is not confirmed. Try it on a list of one address first.
 - **Do nothing.**
 
-An article whose category has no list, a members-only article, and one with
-**Email to subscribers** switched off in the editor are never emailed. A
+An article whose category has no list, a members-only article, and one without
+**Email to subscribers** switched on in the editor (it starts on for a new article)
+are never emailed. A
 campaign is made once per article, so republishing does not send it again; if
 Loops fails part way, the same task that runs the polls resumes it every ten
 minutes. The Slack channel hears when a draft or a send is ready.
@@ -494,6 +498,6 @@ run it out. It reads its configuration when it starts, not when it is built:
 
 ### Private RSS links
 
-Slacker News has no database, so Indigest stores the per-reader feed tokens. `INDIGEST_API_KEY` is a delegating Indigest key: when a logged-in reader creates a link on `/rss/`, the site asks Indigest to mint a child key for that reader. The child can only read channels within the parent key's scope, cannot mint keys of its own, and stops working when it is revoked or when the parent key is revoked. A reader can hold any number of links; making a new one leaves the others working, and "Revoke all my links" on `/rss/` kills every one of theirs. `/feed.xml?token=` accepts only children of the site's own key. Anyone logged in can revoke a link they have by pasting it on `/rss/`. A revoked link keeps working as a public feed, plus a "Your key is revoked" item that appears again every week.
+Slacker News has no database, so Indigest stores the per-reader feed tokens. `INDIGEST_API_KEY` is a delegating Indigest key: when a logged-in reader creates a link on `/feeds/`, the site asks Indigest to mint a child key for that reader. The child can only read channels within the parent key's scope, cannot mint keys of its own, and stops working when it is revoked or when the parent key is revoked. A reader can hold any number of links; making a new one leaves the others working, and "Revoke all my links" on `/feeds/` kills every one of theirs. `/feed.xml?token=` accepts only children of the site's own key. Anyone logged in can revoke a link they have by pasting it on `/feeds/`. A revoked link keeps working as a public feed, plus a "Your key is revoked" item that appears again every week.
 
 Only an Indigest admin (a `LOCKDOWN_USERS` member) can create a delegating key, by passing `canDelegate: true` and a non-empty `channelIds` list to `POST /api/api-keys`.

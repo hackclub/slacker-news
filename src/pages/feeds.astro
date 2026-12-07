@@ -10,6 +10,7 @@ import {
   revokeFeedTokens,
   type FeedTokenSummary,
 } from "../lib/feed-tokens";
+import { getNewsletters, getSubscribedListIds, setSubscription } from "../lib/loops";
 
 // Accept a pasted feed link or a bare token.
 function tokenFromInput(value: FormDataEntryValue | null | undefined) {
@@ -63,6 +64,7 @@ const allOptions = [...articleOptions, ...protectedArticleOptions, ...slackOptio
 
 // Slack ID when the session has one, else the account email; either names
 // the reader to Indigest so all their links can be revoked later.
+const newsletters = getNewsletters();
 const subject = user ? (user.slackId ?? user.email) : undefined;
 
 // Actions POST, then redirect to a plain GET (post/redirect/get), so a
@@ -72,7 +74,7 @@ const subject = user ? (user.slackId ?? user.email) : undefined;
 const TOKEN_COOKIE = "sn_rss_token";
 const FLASH_COOKIE = "sn_rss_flash";
 const cookieOptions = {
-  path: "/rss/",
+  path: "/feeds/",
   httpOnly: true,
   secure: import.meta.env.PROD,
   sameSite: "lax" as const,
@@ -134,6 +136,26 @@ if (Astro.request.method === "POST") {
       console.error("Unable to revoke feed token", cause);
       flash.error = "Could not revoke that link right now. Try again in a minute.";
     }
+  } else if (action === "subscribe" || action === "unsubscribe") {
+    const newsletter = newsletters.find(
+      (item) => item.listId === form?.get("list"),
+    );
+    if (!user) {
+      flash.error = "Log in to manage newsletters.";
+    } else if (!newsletter) {
+      flash.error = "That newsletter does not exist.";
+    } else {
+      try {
+        await setSubscription(user.email, newsletter.listId, action === "subscribe");
+        flash.notice =
+          action === "subscribe"
+            ? `Subscribed ${user.email} to ${newsletter.column.title}.`
+            : `Unsubscribed ${user.email} from ${newsletter.column.title}.`;
+      } catch (cause) {
+        console.error("Unable to update newsletter subscription", cause);
+        flash.error = "Could not update that newsletter right now. Try again in a minute.";
+      }
+    }
   } else if (action === "revoke-key") {
     const id = Number(form?.get("key"));
     try {
@@ -172,7 +194,7 @@ if (Astro.request.method === "POST") {
     if (form.has("noKeyRevocationAlerts")) next.set("noKeyRevocationAlerts", "1");
   }
   const query = next.toString();
-  return Astro.redirect(query ? `/rss/?${query}` : "/rss/", 303);
+  return Astro.redirect(query ? `/feeds/?${query}` : "/feeds/", 303);
 }
 
 const token = readTokenCookie();
@@ -183,6 +205,15 @@ let feedTokens: FeedTokenSummary[] | undefined;
 if (subject) {
   feedTokens = await listFeedTokens(subject).catch((cause) => {
     console.error("Unable to list feed tokens", cause);
+    return undefined;
+  });
+}
+// Which newsletters the reader gets. A Loops outage leaves the section's
+// buttons out rather than failing the page.
+let subscribedIds: Set<string> | undefined;
+if (user && newsletters.length) {
+  subscribedIds = await getSubscribedListIds(user.email).catch((cause) => {
+    console.error("Unable to read newsletter subscriptions", cause);
     return undefined;
   });
 }
@@ -256,14 +287,14 @@ const builtUrl =
         noKeyRevocationAlerts,
       );
 
-const loginUrl = `/auth/login?returnTo=${encodeURIComponent("/rss/")}`;
+const loginUrl = `/auth/login?returnTo=${encodeURIComponent("/feeds/")}`;
 
 Astro.response.headers.set("Cache-Control", "private, no-store");
 ---
 
-<BaseLayout title="RSS" siteTitle={site.title} siteDescription={site.description}>
+<BaseLayout title="Feeds" siteTitle={site.title} siteDescription={site.description}>
   <div class="archive-page rss-page">
-    <div class="section-label">RSS Feed Builder</div>
+    <div class="section-label">Feeds</div>
     <hr class="section-rule" />
 
     <div class="rss-body">
@@ -274,7 +305,7 @@ Astro.response.headers.set("Cache-Control", "private, no-store");
         id="rss-builder"
         class="rss-builder"
         method="get"
-        action="/rss/"
+        action="/feeds/"
         data-feed-url={feedUrl}
         data-token={token}
       >
@@ -389,6 +420,46 @@ Astro.response.headers.set("Cache-Control", "private, no-store");
           </div>
         )}
       </form>
+
+      {newsletters.length > 0 && (
+        <section class="rss-manage">
+          <div class="section-label">Newsletters</div>
+          {!user ? (
+            <p class="rss-hint">
+              <a href={loginUrl}>Log in</a> to get newsletters by email.
+            </p>
+          ) : (
+            <>
+              <p class="rss-hint">Sent to {user.email}.</p>
+              <ul class="rss-keys">
+                {newsletters.map(({ listId, column }) => (
+                  <li class="rss-key">
+                    <div>
+                      <strong>{column.title}</strong>
+                      {column.authRequired && <span class="rss-detail"> · members only</span>}
+                    </div>
+                    {subscribedIds === undefined ? (
+                      <span class="rss-detail">Unavailable right now</span>
+                    ) : (
+                      <form method="post">
+                        <input type="hidden" name="list" value={listId} />
+                        <button
+                          class:list={["rss-button", subscribedIds.has(listId) && "rss-button--outline"]}
+                          type="submit"
+                          name="action"
+                          value={subscribedIds.has(listId) ? "unsubscribe" : "subscribe"}
+                        >
+                          {subscribedIds.has(listId) ? "Unsubscribe" : "Subscribe"}
+                        </button>
+                      </form>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </section>
+      )}
 
       {user && (
         <section class="rss-manage">
@@ -635,7 +706,9 @@ Astro.response.headers.set("Cache-Control", "private, no-store");
     .rss-manage {
       border-top: 1px solid #000;
       padding-top: 16px;
+      margin-bottom: 24px;
     }
+
 
     .rss-actions {
       display: flex;
