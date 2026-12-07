@@ -82,13 +82,13 @@ const threads =
             </ol>
           )}
           <p class="comments-note">
-            Comments are replies in Slack{replyUrl ? (
+            {replyUrl ? (
               <>
-                {" — "}
-                <a href={replyUrl} target="_blank" rel="noreferrer noopener">reply in Slack</a>.
+                Comments are replies in Slack, so{" "}
+                <a href={replyUrl} target="_blank" rel="noreferrer noopener">reply to the thread</a> to post one.
               </>
             ) : (
-              "."
+              "Comments are replies in Slack."
             )}
             {commentLimitsEnabled() && (
               <>
