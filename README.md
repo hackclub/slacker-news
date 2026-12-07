@@ -133,6 +133,29 @@ For protected Slack columns, configure these environment variables in the Vercel
 - `INDIGEST_API_KEY` - an Indigest API key scoped to every Slack column's channel. For private RSS links it must also be a delegating key (see below)
 - `RSS_ACCESS_TOKEN` - optional legacy shared token that unlocks every protected column in `/feed.xml`
 
+### Posts from the CMS (optional)
+
+Set `CMS_CONTENT_URL` to the address of an EmDash CMS and the site shows the
+posts published there beside the MDX files. Unset, nothing changes.
+
+The site never depends on the CMS. If it is down, slow (more than
+`CMS_CONTENT_TIMEOUT_MS`, 2500 by default), answers with an error or sends
+something that does not match the contract, the site shows only the MDX files.
+A failed request is not repeated for 30 seconds, answers are reused for a
+minute, and the last good answer is kept if the CMS goes away. A post that
+breaks the contract is dropped on its own; the others still show. A CMS post
+with the same id as an MDX file replaces it.
+
+The contract is `GET <CMS_CONTENT_URL>/api/public/posts.json`, version 1; it is
+written out at the top of `src/lib/remote-content.ts`. Posts arrive as HTML,
+which the site sanitises (no scripts, no event handlers, iframes only from
+YouTube) before showing it.
+
+Story pages are built at deploy time, so a post published in the CMS reaches
+its own page with the next deploy. The CMS should ask for one (a Vercel deploy
+hook) whenever a post is published or unpublished. The home page and the feeds
+read the CMS at request time.
+
 ### Private RSS links
 
 Slacker News has no database, so Indigest stores the per-reader feed tokens. `INDIGEST_API_KEY` is a delegating Indigest key: when a logged-in reader creates a link on `/rss/`, the site asks Indigest to mint a child key for that reader. The child can only read channels within the parent key's scope, cannot mint keys of its own, and stops working when it is revoked or when the parent key is revoked. A reader can hold any number of links; making a new one leaves the others working, and "Revoke all my links" on `/rss/` kills every one of theirs. `/feed.xml?token=` accepts only children of the site's own key. Anyone logged in can revoke a link they have by pasting it on `/rss/`. A revoked link keeps working as a public feed, plus a "Your key is revoked" item that appears again every week.
