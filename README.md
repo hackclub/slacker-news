@@ -358,6 +358,18 @@ submitter can type, and has tests for the ways text could become code. A
 renderer that draws rich text without compiling it would be safer still, and
 is worth doing before opening the newsroom to the public.
 
+#### Serving posts to another site
+
+`GET /api/public/posts.json` returns the published posts (not members-only
+ones) in the contract that a site without its own CMS reads when it has
+`CMS_CONTENT_URL` set (see "Posts from the CMS"). Each field is copied by name,
+so a new field is not public until someone adds it to
+`src/pages/api/public/posts.json.ts`. The answer is kept for a minute. Set
+`SITE_DEPLOY_HOOK_URL` to that site's Vercel deploy hook and the newsroom
+plugin asks for a rebuild, at most once every 20 seconds, whenever a post is
+published or unpublished. The endpoint is meant to be open to everyone; on
+Orchard, add `/api/public` to the ingress's protection bypass paths.
+
 #### Co-editing
 
 Several people can edit the same article at once and see each other's cursors
