@@ -336,16 +336,6 @@ const seed = {
               "Readers must sign in with Hack Club to read this. It is left out of the front page, archives, search and RSS for everyone else.",
           },
         },
-        {
-          slug: "newsletter",
-          label: "Email to subscribers",
-          type: "boolean",
-          defaultValue: true,
-          options: {
-            helpText:
-              "When it is published, email it to the newsletter of its category, if that category has one. Members-only articles are never emailed.",
-          },
-        },
         // The `id` the MDX files gave some posts. Kept, never edited.
         {
           slug: "legacy_id",

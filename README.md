@@ -217,32 +217,6 @@ plugin has to run in the server process rather than a sandbox.
 - **Other collections.** Set "Collections that need review" to include
   `changelogs` or `pages`.
 
-##### Newsletters
-
-A published article can be emailed to a Loops mailing list. Readers subscribe on
-`/feeds/` (Loops keeps the subscriptions), and the newsroom plugin sends: when
-a post is published, its category picks the list through
-`LOOPS_NEWSLETTER_LISTS` (`news=<list id>,opinion=<list id>`), and Loops is
-reached through the proxy named by `LOOPS_API_URL` and `LOOPS_API_KEY`, as on
-the site. The plan and what is still unconfirmed are in
-`slacker-news-happenings/docs/cms-newsletter-sending-via-loops.md`.
-
-Each article becomes one Loops campaign: created as a draft, given the title as
-its subject and the summary and a link as its body, and pointed at the list.
-The plugin's **Newsletters** setting says what happens next:
-
-- **Make a draft in Loops** (the default): an editor opens the campaign in Loops
-  and presses Send.
-- **Send it:** the campaign is scheduled "now" as soon as it is made. Whether
-  that call alone sends is not confirmed. Try it on a list of one address first.
-- **Do nothing.**
-
-An article whose category has no list, a members-only article, and one with
-**Email to subscribers** switched off in the editor are never emailed. A
-campaign is made once per article, so republishing does not send it again; if
-Loops fails part way, the same task that runs the polls resumes it every ten
-minutes. The Slack channel hears when a draft or a send is ready.
-
 ##### Slack
 
 With a Slack app's bot token the newsroom reports to Slack. An administrator
