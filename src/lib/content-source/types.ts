@@ -9,6 +9,8 @@ export type SourceEntry<Data> = {
   /** MDX source, without frontmatter. */
   body: string;
   render(): Promise<{ Content: any }>;
+  /** For a post read from another site's CMS: the post already rendered and sanitised, shown in place of `render()`. */
+  html?: string;
 };
 
 export type PostData = {

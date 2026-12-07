@@ -27,7 +27,8 @@ if (!post) {
   throw new Error(`No story found for slug "${slug}"`);
 }
 
-const { Content } = await post.entry.render();
+// A post read from another site's CMS arrives rendered; the rest are compiled.
+const { Content } = post.entry.html ? { Content: null } : await post.entry.render();
 
 const responseLinks = linkedStories(post.responseTo, allPosts, allChangelogs);
 const followUpLinks = linkedStories(post.followUpTo, allPosts, allChangelogs);
@@ -137,7 +138,7 @@ const followUpsLinks = linkedStories(post.followUps?.map((ref) => ref.slug), all
     }
 
     <div class="story-body" data-vt-body={excerptTransitionName(Astro.url.pathname)}>
-      <Content />
+      {Content ? <Content /> : <Fragment set:html={post.entry.html} />}
     </div>
 
     <SubmitFollowUp />
