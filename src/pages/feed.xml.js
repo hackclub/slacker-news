@@ -48,7 +48,7 @@ async function getTokenAccess(context) {
 }
 
 // The feed carries its defaults (every article category), adjusted by
-// ?exclude= and ?include=, as built on /feeds/. Slack columns marked rss are
+// ?exclude= and ?include=, as built on /rss/. Slack columns marked rss are
 // opt-in through ?include=.
 // Ids are article categories (news, opinion, essays, changelogs) and
 // slack-<column>. Articles from integrations with markdown columns are filed
@@ -100,7 +100,7 @@ const FALLBACK_REVOKED_AT = new Date(Date.UTC(1970, 0, 5));
 function revokedTokenNotice(context, revokedAt) {
   const anchor = (revokedAt ?? FALLBACK_REVOKED_AT).getTime();
   const week = Math.max(0, Math.floor((Date.now() - anchor) / WEEK_MS));
-  const loginUrl = new URL("/feeds/", context.site ?? context.url).toString();
+  const loginUrl = new URL("/rss/", context.site ?? context.url).toString();
   const message = `Your key is revoked. Log in to ${loginUrl} to make a new one.`;
 
   return {

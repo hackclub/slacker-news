@@ -1915,10 +1915,7 @@ async function newsletterArticle(
   // people who are not signed in, and an email reaches them.
   const flag = (value: unknown) => value === true || value === 1;
   if (flag(item.data.members_only)) return;
-  // Only an article whose "Email to subscribers" is on. The switch starts on
-  // for a new article; one with no value (an article moved from the MDX files)
-  // shows it off, so it is not emailed.
-  if (!flag(item.data.newsletter)) return;
+  if (item.data.newsletter === false || item.data.newsletter === 0) return;
   const terms = await ctx.taxonomies?.getEntryTerms("posts", id, {
     taxonomy: "category",
   });
