@@ -82,7 +82,7 @@ const threads =
             </ol>
           )}
           <p class="comments-note">
-            Comments are replies in Slack, on this article's post in the comments channel{replyUrl ? (
+            Comments are replies in Slack{replyUrl ? (
               <>
                 {" — "}
                 <a href={replyUrl} target="_blank" rel="noreferrer noopener">reply in Slack</a>.
@@ -93,8 +93,9 @@ const threads =
             {commentLimitsEnabled() && (
               <>
                 {" "}
-                Each account gets {COMMENT_LIMITS.perDay} a day
-                {COMMENT_LIMITS.totalSet && ` and ${COMMENT_LIMITS.total.toLocaleString("en-US")} in all`}.
+                {`Each account gets ${COMMENT_LIMITS.perDay} a day${
+                  COMMENT_LIMITS.totalSet ? ` and ${COMMENT_LIMITS.total.toLocaleString("en-US")} in all` : ""
+                }.`}
                 {result.viewer && ` You have used ${result.viewer.usedToday} of ${result.viewer.perDay} today.`}
               </>
             )}

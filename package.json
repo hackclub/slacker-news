@@ -43,11 +43,13 @@
     "remark-gfm": "^4.0.1",
     "remark-math": "^6.0.0",
     "remark-smartypants": "^3.0.3",
+    "sanitize-html": "^2.18.2",
     "workerd": "^1.20261114.1"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.10",
     "@types/node": "^25.9.5",
+    "@types/sanitize-html": "^2.16.2",
     "github-slugger": "^2.0.0",
     "oxfmt": "^0.66.0",
     "oxlint": "^1.81.0",
