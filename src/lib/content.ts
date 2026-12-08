@@ -354,28 +354,35 @@ export async function getSiteConfig(): Promise<SiteConfig> {
  * Members-only posts are left out unless `includeProtected` is set, so a
  * caller that does not think about them cannot leak one. Pass it only for a
  * reader who is signed in.
+ *
+ * `includeRemote: false` leaves out posts read from another site's CMS. The
+ * feed uses it (see feed.xml.js): a bot posts every new feed item to Slack.
  */
 export async function getPosts({
   includeProtected = false,
-}: { includeProtected?: boolean } = {}): Promise<Post[]> {
+  includeRemote = true,
+}: { includeProtected?: boolean; includeRemote?: boolean } = {}): Promise<
+  Post[]
+> {
   // A site without its own CMS can show posts published in another one. They
   // join the files, except one whose id is also a file; if that CMS is down there
   // are none, and nothing changes. See README, "Posts from the CMS".
-  const remote = cmsEnabled
-    ? []
-    : selectRemote(
-        await getRemotePosts(),
-        (await loadPosts()).map((entry) => entry.id),
-      ).map((entry): SourceEntry<PostData> => ({
-        id: entry.id,
-        data: {
-          ...entry.data,
-          authorSlackIds: entry.authorSlackIds?.filter(Boolean),
-        },
-        body: entry.body,
-        html: entry.html,
-        render: async () => ({ Content: null }),
-      }));
+  const remote =
+    cmsEnabled || !includeRemote
+      ? []
+      : selectRemote(
+          await getRemotePosts(),
+          (await loadPosts()).map((entry) => entry.id),
+        ).map((entry): SourceEntry<PostData> => ({
+          id: entry.id,
+          data: {
+            ...entry.data,
+            authorSlackIds: entry.authorSlackIds?.filter(Boolean),
+          },
+          body: entry.body,
+          html: entry.html,
+          render: async () => ({ Content: null }),
+        }));
   const replaced = new Set(remote.map((entry) => entry.id));
   const posts = [
     ...(await loadPosts()).filter((entry) => !replaced.has(entry.id)),
