@@ -262,6 +262,9 @@ export default defineConfig({
     domains: ["cdn.hackclub.com", "user-cdn.hackclub-assets.com"],
   },
   redirects: { ...legacyRedirects, "/rss": "/feeds/", "/rss/": "/feeds/" },
+  // sanitize-html is CommonJS and requires htmlparser2, which is ES-only.
+  // Vercel's Node cannot require() an ES module, so bundle both instead of
+  // leaving them to load at run time.
   vite: {
     define: useEmDash && !isDev ? runtimeEnv : {},
     resolve: {
@@ -284,6 +287,20 @@ export default defineConfig({
           ),
         ),
       },
+    },
+    ssr: {
+      noExternal: [
+        "sanitize-html",
+        "htmlparser2",
+        "domhandler",
+        "domutils",
+        "dom-serializer",
+        "domelementtype",
+        "entities",
+        "parse-srcset",
+        "deepmerge",
+        "is-plain-object",
+      ],
     },
   },
 });

@@ -1,0 +1,45 @@
+---
+import { getComments } from "../lib/comments";
+
+// A small count of an article's comments, for readers who are not logged in
+// too. Only the number is public, never the comments, and it is the same for
+// every reader, so unlike the comments themselves it may be cached. It shows
+// nothing until there is a comment.
+interface Props {
+  // The article's path, such as /news/some-slug/.
+  articleKey: string;
+}
+
+const { articleKey } = Astro.props;
+
+// No viewer and no cookies: a response that sets a cookie would not be cached.
+Astro.response.headers.set("Cache-Control", "public, s-maxage=60, stale-while-revalidate=300");
+
+const result = await getComments(articleKey);
+const count = result.status === "ok" && result.card ? result.comments.length : 0;
+---
+
+{
+  count > 0 && (
+    <a class="comment-pill" href="#comments">
+      {count.toLocaleString("en-US")} {count === 1 ? "comment" : "comments"}
+    </a>
+  )
+}
+
+<style>
+  .comment-pill {
+    display: inline-block;
+    padding: 0 0.5em;
+    border: 1px solid currentColor;
+    border-radius: 999px;
+    font-size: 0.8em;
+    line-height: 1.5;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+
+  .comment-pill:hover {
+    text-decoration: underline;
+  }
+</style>
