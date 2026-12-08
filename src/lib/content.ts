@@ -1,5 +1,9 @@
 import { getCollection, getEntry, type CollectionEntry } from "astro:content";
-import { getRemotePosts, type RemoteEntry } from "./remote-content";
+import {
+  getRemotePosts,
+  selectRemote,
+  type RemoteEntry,
+} from "./remote-content";
 import siteData from "../data/site.json";
 import changelogData from "../data/changelog.json";
 import acknowledgementsData from "../data/acknowledgements.json";
@@ -304,9 +308,13 @@ export async function getSiteConfig(): Promise<SiteConfig> {
 
 export async function getPosts(): Promise<Post[]> {
   const files = await getCollection("posts");
-  // Posts from the CMS join the ones in the repository, and replace a file
-  // with the same id. If the CMS is down there are none, and nothing changes.
-  const remote = await getRemotePosts();
+  // Posts from the CMS join the ones in the repository. A CMS post whose id
+  // is also a file is ignored unless CMS_OVERRIDE_FILES=1. If the CMS is down
+  // there are none, and nothing changes.
+  const remote = selectRemote(
+    await getRemotePosts(),
+    files.map((entry) => entry.id),
+  );
   const replaced = new Set(remote.map((entry) => entry.id));
   const posts: (CollectionEntry<"posts"> | RemoteEntry)[] = [
     ...files.filter((entry) => !replaced.has(entry.id)),

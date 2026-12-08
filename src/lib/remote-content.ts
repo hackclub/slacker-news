@@ -166,6 +166,22 @@ export function parseRemotePosts(json: unknown): RemoteEntry[] {
   return entries;
 }
 
+/**
+ * Which CMS posts to show. By default only ones the repository does not have:
+ * a post that exists as a file keeps its file, so turning the CMS on changes
+ * nothing about published articles. Set `CMS_OVERRIDE_FILES=1` and a CMS post
+ * replaces the file with the same id.
+ */
+export function selectRemote(
+  remote: RemoteEntry[],
+  fileIds: Iterable<string>,
+  override = process.env.CMS_OVERRIDE_FILES === "1",
+): RemoteEntry[] {
+  if (override) return remote;
+  const files = new Set(fileIds);
+  return remote.filter((entry) => !files.has(entry.id));
+}
+
 export type RemoteOptions = {
   url?: string;
   /** Fetch implementation, for tests. */
