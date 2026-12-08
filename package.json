@@ -24,11 +24,13 @@
     "astro": "^6.4.8",
     "better-auth": "^1.6.26",
     "rehype-katex": "^7.0.1",
-    "remark-math": "^6.0.0"
+    "remark-math": "^6.0.0",
+    "sanitize-html": "^2.18.2"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.10",
     "@types/node": "^25.9.5",
+    "@types/sanitize-html": "^2.16.2",
     "oxfmt": "^0.66.0",
     "oxlint": "^1.81.0",
     "sass": "^1.102.0",

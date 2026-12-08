@@ -9,7 +9,7 @@ import CommentsSkeleton from "../components/CommentsSkeleton.astro";
 import CommentsHash from "../components/CommentsHash.astro";
 import { formatStoryDate, getPosts, getChangelogEntries, getSiteConfig, linkedStories, type LongChangelogEntry } from "../lib/content";
 import Byline from "../components/Byline.astro";
-import { render } from "astro:content";
+import { render, type CollectionEntry } from "astro:content";
 
 export const prerender = true;
 
@@ -40,7 +40,10 @@ if (!post) {
   throw new Error(`No story found for slug "${slug}"`);
 }
 
-const { Content } = await render(post.entry);
+// A post from the CMS arrives rendered; one from the repository is compiled.
+const Content = post.html
+  ? undefined
+  : (await render(post.entry as CollectionEntry<"posts">)).Content;
 
 const responseLinks = linkedStories(post.responseTo, allPosts, allChangelogs);
 const followUpLinks = linkedStories(post.followUpTo, allPosts, allChangelogs);
@@ -151,7 +154,7 @@ const followUpsLinks = linkedStories(post.followUps?.map((ref) => ref.slug), all
     }
 
     <div class="story-body" data-vt-body={excerptTransitionName(Astro.url.pathname)}>
-      <Content />
+      {Content ? <Content /> : <Fragment set:html={post.html} />}
     </div>
 
     <SubmitFollowUp />

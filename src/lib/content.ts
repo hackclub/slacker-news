@@ -1,4 +1,5 @@
 import { getCollection, getEntry, type CollectionEntry } from "astro:content";
+import { getRemotePosts, type RemoteEntry } from "./remote-content";
 import siteData from "../data/site.json";
 import changelogData from "../data/changelog.json";
 import acknowledgementsData from "../data/acknowledgements.json";
@@ -32,7 +33,10 @@ export type Post = {
     src: string;
     alt: string;
   };
-  entry: CollectionEntry<"posts">;
+  /** A post from the repository, or one read from the CMS. */
+  entry: CollectionEntry<"posts"> | RemoteEntry;
+  /** The rendered post, for one read from the CMS. */
+  html?: string;
   responseTo?: string[];
   followUpTo?: string[];
   responses?: PostReference[];
@@ -299,7 +303,15 @@ export async function getSiteConfig(): Promise<SiteConfig> {
 }
 
 export async function getPosts(): Promise<Post[]> {
-  const posts = await getCollection("posts");
+  const files = await getCollection("posts");
+  // Posts from the CMS join the ones in the repository, and replace a file
+  // with the same id. If the CMS is down there are none, and nothing changes.
+  const remote = await getRemotePosts();
+  const replaced = new Set(remote.map((entry) => entry.id));
+  const posts: (CollectionEntry<"posts"> | RemoteEntry)[] = [
+    ...files.filter((entry) => !replaced.has(entry.id)),
+    ...remote,
+  ];
 
   const processedPosts: Post[] = posts
     .sort((a, b) => b.data.date.getTime() - a.data.date.getTime())
@@ -332,9 +344,13 @@ export async function getPosts(): Promise<Post[]> {
         url: `/${entry.id}/`,
         title: entry.data.title,
         author: entry.data.author,
-        authorSlackIds: getAuthorSlackIds(entry.data.author),
+        authorSlackIds:
+          "html" in entry
+            ? entry.authorSlackIds?.map((id) => id || undefined)
+            : getAuthorSlackIds(entry.data.author),
         category,
         date: entry.data.date,
+        html: "html" in entry ? entry.html : undefined,
         excerpt: toExcerpt({ body: entry.body!, data: entry.data }),
         frontPagePreview: entry.data.frontPagePreview
           ? entry.data.frontPagePreview
