@@ -41,6 +41,7 @@ export type RemoteEntry = {
   authorSlackIds?: string[];
 };
 
+const YOUTUBE = ["www.youtube.com", "www.youtube-nocookie.com"];
 const ID = /^(essays|news|opinion)\/[a-z0-9][a-z0-9-]{0,120}$/;
 const MAX_POSTS = 2000;
 const MAX_BYTES = 8 * 1024 * 1024;
@@ -59,7 +60,7 @@ function names(value: unknown): string | string[] | undefined {
 
 /** What a CMS post may contain: prose, images, embeds from YouTube, and what KaTeX draws. */
 export function cleanHtml(html: string): string {
-  const clean = sanitizeHtml(html, {
+  return sanitizeHtml(html, {
     allowedTags: [
       ...sanitizeHtml.defaults.allowedTags,
       "img",
@@ -102,7 +103,17 @@ export function cleanHtml(html: string): string {
       },
     },
     allowedSchemes: ["https", "http", "mailto"],
-    allowedIframeHostnames: ["www.youtube.com", "www.youtube-nocookie.com"],
+    allowedIframeHostnames: YOUTUBE,
+    // An iframe from any other host is removed whole, not left empty.
+    exclusiveFilter: (frame) => {
+      if (frame.tag !== "iframe") return false;
+      try {
+        const url = new URL(frame.attribs.src ?? "");
+        return url.protocol !== "https:" || !YOUTUBE.includes(url.hostname);
+      } catch {
+        return true;
+      }
+    },
     transformTags: {
       a: (tag, attribs) => ({
         tagName: tag,
@@ -112,8 +123,6 @@ export function cleanHtml(html: string): string {
       }),
     },
   });
-  // An iframe from any other host loses its address; drop what is left of it.
-  return clean.replace(/<iframe(?![^>]*\ssrc=)[^>]*><\/iframe>/g, "");
 }
 
 /** Keeps the valid entries of a response. Never throws. */
