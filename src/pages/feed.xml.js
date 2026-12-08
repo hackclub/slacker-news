@@ -233,7 +233,11 @@ async function trackFeedView(context) {
 
 export async function GET(context) {
   const site = await getSiteConfig();
-  const posts = await getPosts();
+  // Posts from the CMS stay out of the feed until CMS_IN_FEED=1: a bot posts
+  // every new feed item to Slack, so a test article must not reach it.
+  const posts = await getPosts({
+    includeRemote: process.env.CMS_IN_FEED === "1",
+  });
   const changelogs = await getChangelogEntries();
   const wants = getColumnSelection(context);
   const tokenAccess = await getTokenAccess(context);

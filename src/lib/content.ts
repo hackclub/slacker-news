@@ -306,15 +306,23 @@ export async function getSiteConfig(): Promise<SiteConfig> {
   };
 }
 
-export async function getPosts(): Promise<Post[]> {
+/**
+ * `includeRemote: false` leaves out posts read from the CMS. The feed uses it
+ * (see feed.xml.js): a bot posts every new feed item to Slack.
+ */
+export async function getPosts({
+  includeRemote = true,
+}: { includeRemote?: boolean } = {}): Promise<Post[]> {
   const files = await getCollection("posts");
   // Posts from the CMS join the ones in the repository. A CMS post whose id
   // is also a file is ignored unless CMS_OVERRIDE_FILES=1. If the CMS is down
   // there are none, and nothing changes.
-  const remote = selectRemote(
-    await getRemotePosts(),
-    files.map((entry) => entry.id),
-  );
+  const remote = includeRemote
+    ? selectRemote(
+        await getRemotePosts(),
+        files.map((entry) => entry.id),
+      )
+    : [];
   const replaced = new Set(remote.map((entry) => entry.id));
   const posts: (CollectionEntry<"posts"> | RemoteEntry)[] = [
     ...files.filter((entry) => !replaced.has(entry.id)),
