@@ -154,8 +154,9 @@ YouTube) before showing it.
 
 Story pages are built at deploy time, so a post published in the CMS reaches
 its own page with the next deploy. The CMS should ask for one (a Vercel deploy
-hook) whenever a post is published or unpublished. The home page and the feeds
-read the CMS at request time.
+hook) whenever a post is published or unpublished. The home page reads the
+CMS at request time. The RSS feed leaves CMS posts out until `CMS_IN_FEED=1`
+is set, because a bot posts every new feed item to Slack.
 
 ### Private RSS links
 
