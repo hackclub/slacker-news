@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
   cleanHtml,
+  selectRemote,
   parseRemotePosts,
   remotePosts,
   type RemoteOptions,
@@ -189,5 +190,19 @@ describe("remotePosts", () => {
       { timeoutMs: 5 },
     );
     expect(await t.get()).toEqual([]);
+  });
+});
+
+describe("selectRemote", () => {
+  const entries = parseRemotePosts(
+    feed(post({ id: "news/old" }), post({ id: "news/new" })),
+  );
+  test("shows only posts the repository does not have", () => {
+    expect(selectRemote(entries, ["news/old"], false).map((e) => e.id)).toEqual(
+      ["news/new"],
+    );
+  });
+  test("lets the CMS replace files when asked", () => {
+    expect(selectRemote(entries, ["news/old"], true).length).toBe(2);
   });
 });

@@ -7,7 +7,7 @@ import {
   loadPosts,
   loadSiteSettings,
 } from "#content-source";
-import { getRemotePosts } from "./remote-content";
+import { getRemotePosts, selectRemote } from "./remote-content";
 import type {
   ChangelogData,
   PageData,
@@ -359,22 +359,23 @@ export async function getPosts({
   includeProtected = false,
 }: { includeProtected?: boolean } = {}): Promise<Post[]> {
   // A site without its own CMS can show posts published in another one. They
-  // join the files and replace one with the same id; if that CMS is down there
+  // join the files, except one whose id is also a file; if that CMS is down there
   // are none, and nothing changes. See README, "Posts from the CMS".
   const remote = cmsEnabled
     ? []
-    : (await getRemotePosts()).map(
-        (entry): SourceEntry<PostData> => ({
-          id: entry.id,
-          data: {
-            ...entry.data,
-            authorSlackIds: entry.authorSlackIds?.filter(Boolean),
-          },
-          body: entry.body,
-          html: entry.html,
-          render: async () => ({ Content: null }),
-        }),
-      );
+    : selectRemote(
+        await getRemotePosts(),
+        (await loadPosts()).map((entry) => entry.id),
+      ).map((entry): SourceEntry<PostData> => ({
+        id: entry.id,
+        data: {
+          ...entry.data,
+          authorSlackIds: entry.authorSlackIds?.filter(Boolean),
+        },
+        body: entry.body,
+        html: entry.html,
+        render: async () => ({ Content: null }),
+      }));
   const replaced = new Set(remote.map((entry) => entry.id));
   const posts = [
     ...(await loadPosts()).filter((entry) => !replaced.has(entry.id)),
