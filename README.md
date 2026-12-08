@@ -144,7 +144,8 @@ something that does not match the contract, the site shows only the MDX files.
 A failed request is not repeated for 30 seconds, answers are reused for a
 minute, and the last good answer is kept if the CMS goes away. A post that
 breaks the contract is dropped on its own; the others still show. A CMS post
-with the same id as an MDX file replaces it.
+whose id is also an MDX file is ignored, so turning the CMS on changes no
+published article; set `CMS_OVERRIDE_FILES=1` to let the CMS replace the file.
 
 The contract is `GET <CMS_CONTENT_URL>/api/public/posts.json`, version 1; it is
 written out at the top of `src/lib/remote-content.ts`. Posts arrive as HTML,
