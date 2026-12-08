@@ -2219,6 +2219,28 @@ async function retireExpiry(ctx: Ctx) {
 
 // ---------------------------------------------------------------------------
 
+/**
+ * A post without a category has no address on the site, so it would go live
+ * and show nowhere. Say so before it publishes. If the check cannot run, the
+ * post is allowed through.
+ */
+async function missingCategory(
+  ctx: { taxonomies?: { getEntryTerms: Function } },
+  collection: string,
+  id: string,
+): Promise<string | undefined> {
+  if (collection !== "posts" || !id || !ctx.taxonomies) return undefined;
+  try {
+    const terms = await ctx.taxonomies.getEntryTerms(collection, id, {
+      taxonomy: "category",
+    });
+    if (terms.length) return undefined;
+  } catch {
+    return undefined;
+  }
+  return "Pick a category (News, Opinion or Essays) in the sidebar first. Without one the article has no page on the site.";
+}
+
 export function createPlugin() {
   return definePlugin({
     id: "newsroom",
@@ -2540,6 +2562,12 @@ export function createPlugin() {
               cancel: true,
               reason: "Only editors can publish. Submit it for review.",
             };
+          const missing = await missingCategory(
+            ctx,
+            event.collection,
+            String(event.content.id ?? ""),
+          );
+          if (missing) return { cancel: true, reason: missing };
           const { collections } = await rules(ctx);
           if (!collections.includes(event.collection)) return;
           const id = String(event.content.id ?? "");
@@ -2560,6 +2588,12 @@ export function createPlugin() {
               cancel: true,
               reason: "Only editors can publish. Submit it for review.",
             };
+          const missing = await missingCategory(
+            ctx,
+            event.collection,
+            String(event.content.id ?? ""),
+          );
+          if (missing) return { cancel: true, reason: missing };
           const { collections } = await rules(ctx);
           if (!collections.includes(event.collection)) return;
           const id = String(event.content.id ?? "");
