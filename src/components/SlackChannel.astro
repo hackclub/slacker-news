@@ -12,6 +12,7 @@ let displayName = label ?? id;
 <a
   href={`https://hackclub.slack.com/archives/${encodeURIComponent(id)}`}
   class="slack_channel"
+  title={label ? `#${displayName}` : undefined}
   data-slack-channel-id={!label && /^C[A-Z0-9]+$/i.test(id) ? id : undefined}
   target="_blank"
   rel="noreferrer noopener"
