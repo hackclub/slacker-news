@@ -502,8 +502,13 @@ export async function getAcknowledgementGroups(): Promise<AcknowledgementGroups>
         ? [post.author]
         : [];
 
-    for (const byline of bylines) {
-      for (const author of splitAuthors(byline)) {
+    for (const [index, byline] of bylines.entries()) {
+      const names = splitAuthors(byline);
+      // A post from the CMS brings a Slack ID for each byline. One byline that
+      // names several people has a single ID, which cannot be told apart.
+      const postSlackId =
+        names.length === 1 ? post.authorSlackIds?.[index] : undefined;
+      for (const author of names) {
         const handle = normalizeHandle(author);
         if (
           !handle ||
@@ -513,12 +518,17 @@ export async function getAcknowledgementGroups(): Promise<AcknowledgementGroups>
           continue;
         }
 
-        // Authors missing from the acknowledgements file are still credited,
-        // just without a Slack mention to link them to.
+        // Authors missing from the acknowledgements file are still credited.
+        // They get a Slack mention only if their post carries an ID.
         const known = people.find(
           (person) => normalizeHandle(person.name) === handle,
         );
-        submitterHandles.set(handle, known ?? { name: author });
+        submitterHandles.set(
+          handle,
+          known
+            ? { ...known, slackId: known.slackId ?? postSlackId }
+            : { name: author, slackId: postSlackId },
+        );
       }
     }
   }
