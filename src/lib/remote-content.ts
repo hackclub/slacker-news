@@ -190,7 +190,8 @@ export type RemoteOptions = {
   fetch?: typeof fetch;
   now?: () => number;
   timeoutMs?: number;
-  /** How long an answer is used before asking again. */
+  /** How long an answer is used before asking again. After that it is still
+   * used while the new one loads. */
   freshMs?: number;
   /** How long to leave the CMS alone after a failure. */
   backoffMs?: number;
@@ -234,7 +235,7 @@ export function remotePosts(options: RemoteOptions = {}) {
     if (failedAt !== undefined && t - failedAt < backoffMs) {
       return lastGood?.posts ?? [];
     }
-    inFlight ??= load(base)
+    const refresh = (inFlight ??= load(base)
       .then((posts) => {
         lastGood = { at: now(), posts };
         failedAt = undefined;
@@ -251,8 +252,10 @@ export function remotePosts(options: RemoteOptions = {}) {
       })
       .finally(() => {
         inFlight = undefined;
-      });
-    return inFlight;
+      }));
+    // Once there is an answer, an old one is used while a new one loads, so a
+    // reader never waits on the CMS after the first request.
+    return lastGood ? lastGood.posts : refresh;
   };
 }
 

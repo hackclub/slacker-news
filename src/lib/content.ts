@@ -318,6 +318,27 @@ export async function getSiteConfig(): Promise<SiteConfig> {
 export async function getPosts({
   includeRemote = true,
 }: { includeRemote?: boolean } = {}): Promise<Post[]> {
+  // One page render asks for the posts several times (the page, the newswire,
+  // the Slack columns), and each answer means sorting and reading every post.
+  // Share one answer for a few seconds. Not in development, where content
+  // changes as it is edited.
+  const key = includeRemote ? "all" : "repository";
+  const cached = postsCache.get(key);
+  if (cached && Date.now() - cached.at < POSTS_MEMO_MS) {
+    return [...(await cached.posts)];
+  }
+  const posts = buildPosts(includeRemote);
+  if (!import.meta.env.DEV) {
+    postsCache.set(key, { at: Date.now(), posts });
+    posts.catch(() => postsCache.delete(key));
+  }
+  return [...(await posts)];
+}
+
+const POSTS_MEMO_MS = 5_000;
+const postsCache = new Map<string, { at: number; posts: Promise<Post[]> }>();
+
+async function buildPosts(includeRemote: boolean): Promise<Post[]> {
   const files = await getCollection("posts");
   // Posts from the CMS join the ones in the repository. A CMS post whose id
   // is also a file is ignored unless CMS_OVERRIDE_FILES=1. If the CMS is down
