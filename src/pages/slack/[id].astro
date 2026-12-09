@@ -4,7 +4,7 @@ import { getSiteConfig } from "../../lib/content";
 import { getIndigestMessages, getIndigestMetadataSchema, getSlackColumn, firstMetadataValue } from "../../lib/indigest";
 import IndigestMetadata from "../../components/IndigestMetadata.astro";
 import SlackRichText from "../../components/SlackRichText.astro";
-import { truncateSlackWords } from "../../lib/slack-rich-text";
+import { slackMessageMrkdwn, truncateSlackWords } from "../../lib/slack-rich-text";
 import { editionNumbers } from "../../lib/editions";
 
 export const prerender = false;
@@ -71,7 +71,7 @@ function messageURL(messageId: string): string {
               </time>
             </header>
             {column.showMetadata && <IndigestMetadata metadata={message.metadata} schema={metadataSchema} />}
-            <p><SlackRichText text={truncateSlackWords(message.text, 18)} /></p>
+            <p><SlackRichText text={truncateSlackWords(slackMessageMrkdwn(message), 18)} /></p>
           </article>
         )) : (
           <p class="slack-empty">No messages are available right now.</p>
