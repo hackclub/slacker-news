@@ -4,12 +4,17 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 import { getSiteConfig } from "../lib/content";
 import ColumnFeedCard from "../components/ColumnFeedCard.astro";
 import { getColumnFeedItems } from "../lib/column-feed";
+import { cacheForSignedOutReaders } from "../lib/page-cache";
 
 export const prerender = false;
 
 
-const site = await getSiteConfig();
-const essaysItems = await getColumnFeedItems("essays", Boolean(Astro.locals.user));
+cacheForSignedOutReaders(Astro.response, Astro.locals.user);
+
+const [site, essaysItems] = await Promise.all([
+  getSiteConfig(),
+  getColumnFeedItems("essays", Boolean(Astro.locals.user)),
+]);
 ---
 
 <BaseLayout title="Essays Archive" siteTitle={site.title} siteDescription={site.description}>

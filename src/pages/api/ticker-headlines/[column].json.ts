@@ -18,7 +18,7 @@ export const GET: APIRoute = async ({ params, locals }) => {
       // Protected columns must not land in a shared cache.
       "Cache-Control": column.authRequired
         ? "private, max-age=300"
-        : "public, max-age=300",
+        : "public, max-age=300, s-maxage=300, stale-while-revalidate=600",
     },
   });
 };
