@@ -4,6 +4,11 @@ import AuthorList from "../components/AuthorList.astro";
 import { getChangelogEntries, getSiteConfig, truncateWords } from "../lib/content";
 import { bylineTransitionName, excerptTransitionName, titleTransitionName } from "../lib/transitions";
 
+// Built once and served from the CDN. Everything here is static content, and
+// the layout works out who is logged in in the browser, so nothing needs to be
+// rendered per request.
+export const prerender = true;
+
 const site = await getSiteConfig();
 const changelogEntries = await getChangelogEntries();
 ---
