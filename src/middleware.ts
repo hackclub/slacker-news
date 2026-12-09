@@ -26,7 +26,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
     .getSetCookie()
     .some((cookie) => /session_token=[^;]/.test(cookie));
   if (
-    context.url.pathname.startsWith("/api/auth/callback/") &&
+    context.url.pathname.startsWith("/api/auth/oauth2/callback/") &&
     startedSession
   ) {
     const marked = new Response(response.body, response);
