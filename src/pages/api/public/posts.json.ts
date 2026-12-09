@@ -37,6 +37,7 @@ async function build(): Promise<string> {
         frontPagePreview: entry.data.frontPagePreview,
         responseTo: entry.data.responseTo,
         followUpTo: entry.data.followUpTo,
+        series: entry.data.series,
         body: entry.body,
         html: await container.renderToString(Content),
       });

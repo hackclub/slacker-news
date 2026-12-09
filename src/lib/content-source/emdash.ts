@@ -159,6 +159,7 @@ export async function loadPosts(): Promise<SourceEntry<PostData>[]> {
         excerpt: text(data.excerpt),
         responseTo: list(data.response_to),
         followUpTo: list(data.follow_up_to),
+        series: text(data.series),
         // SQLite hands booleans back as 0 or 1.
         membersOnly: data.members_only === true || data.members_only === 1,
       },
