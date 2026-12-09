@@ -36,6 +36,17 @@ describe("parseRemotePosts", () => {
     expect(entries.map((entry) => entry.id)).toEqual(["changelogs/hello"]);
   });
 
+  test("keeps a series name, trimmed, and drops an empty one", () => {
+    const [named, empty] = parseRemotePosts(
+      feed(
+        post({ series: "  Shops are crabs " }),
+        post({ id: "news/two", series: "  " }),
+      ),
+    );
+    expect(named.data.series).toBe("Shops are crabs");
+    expect(empty.data.series).toBeUndefined();
+  });
+
   test("drops bad entries one by one and keeps the rest", () => {
     const got = parseRemotePosts(
       feed(

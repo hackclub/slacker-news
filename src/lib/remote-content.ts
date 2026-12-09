@@ -12,7 +12,7 @@
  *   { "version": 1, "posts": [ { "id": "news/my-post", "title": "...",
  *     "date": "2026-12-01T00:00:00.000Z", "author": "Name" | ["A", "B"],
  *     "authorSlackIds": ["U123"], "excerpt": "...", "frontPagePreview": "...",
- *     "responseTo": "news/x", "followUpTo": ["news/y"],
+ *     "responseTo": "news/x", "followUpTo": ["news/y"], "series": "Name",
  *     "body": "text the excerpts are cut from", "html": "the rendered post" } ] }
  *
  * An id under `changelogs/` is a long-form changelog, not a post.
@@ -36,6 +36,7 @@ export type RemoteEntry = {
     frontPagePreview?: string;
     responseTo?: string | string[];
     followUpTo?: string | string[];
+    series?: string;
   };
   body: string;
   /** The post, already rendered and sanitised. */
@@ -164,6 +165,7 @@ export function parseRemotePosts(json: unknown): RemoteEntry[] {
         frontPagePreview: str(post.frontPagePreview, 4000),
         responseTo: names(post.responseTo),
         followUpTo: names(post.followUpTo),
+        series: str(post.series, 200)?.trim() || undefined,
       },
       body,
       html: cleanHtml(html),

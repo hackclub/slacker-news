@@ -45,6 +45,10 @@ export type Post = {
   followUpTo?: string[];
   responses?: PostReference[];
   followUps?: PostReference[];
+  /** The series this post is in, as named by its author. */
+  series?: string;
+  /** Every post of that series, oldest first, this one included. */
+  seriesParts?: PostReference[];
 };
 
 type ChangelogBase = {
@@ -406,8 +410,25 @@ async function buildPosts(includeRemote: boolean): Promise<Post[]> {
         entry,
         responseTo,
         followUpTo,
+        series: entry.data.series?.trim() || undefined,
       } satisfies Post;
     });
+
+  // A series is every post that gives the same name, in the order written.
+  const seriesKey = (name: string) => name.trim().toLowerCase();
+  const inSeries = new Map<string, Post[]>();
+  for (const post of processedPosts) {
+    if (!post.series) continue;
+    const key = seriesKey(post.series);
+    inSeries.set(key, [...(inSeries.get(key) ?? []), post]);
+  }
+  for (const parts of inSeries.values()) {
+    if (parts.length < 2) continue;
+    const ordered = [...parts]
+      .sort((a, b) => a.date.getTime() - b.date.getTime())
+      .map((part) => ({ slug: part.slug, url: part.url, title: part.title }));
+    for (const part of parts) part.seriesParts = ordered;
+  }
 
   for (const post of processedPosts) {
     for (const otherPost of processedPosts) {
