@@ -960,6 +960,17 @@ $front-max: 1328px;
   }
 }
 
+.card-meta-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+  margin-top: 6px;
+
+  .reading-time {
+    margin-top: 0;
+  }
+}
+
 .reading-time {
   display: block;
   // Only as wide as its text, so it scales evenly when it carries over to an
