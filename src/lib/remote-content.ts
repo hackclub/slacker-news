@@ -111,7 +111,12 @@ export function cleanHtml(html: string): string {
       if (frame.tag !== "iframe") return false;
       try {
         const url = new URL(frame.attribs.src ?? "");
-        return url.protocol !== "https:" || !YOUTUBE.includes(url.hostname);
+        // Only the player (/embed/…), not any other page on those hosts.
+        return (
+          url.protocol !== "https:" ||
+          !YOUTUBE.includes(url.hostname) ||
+          !url.pathname.startsWith("/embed/")
+        );
       } catch {
         return true;
       }
