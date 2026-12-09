@@ -25,8 +25,16 @@ function escapeHtml(text: string): string {
   );
 }
 
+// A prop's string value, written either as name="value" (a repository post) or
+// as name={"value"} (a post from the CMS, which writes props as expressions).
 function attribute(tag: string, name: string): string | undefined {
-  return tag.match(new RegExp(`${name}=["']([^"']*)["']`, "i"))?.[1];
+  const match = tag.match(
+    new RegExp(
+      `(?<![\\w-])${name}=(?:["']([^"']*)["']|\\{\\s*["']([^"']*)["']\\s*\\})`,
+      "i",
+    ),
+  );
+  return match?.[1] ?? match?.[2];
 }
 
 // The inline components articles use, as the plain markup they render to.
