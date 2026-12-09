@@ -170,6 +170,19 @@ function getSlackHomepageLimit(column: { homepageLimit?: number; homepageFetchLi
               />
             </div>
           </div>
+          <a
+            class="comment-pill comment-pill--lead"
+            href={`${headline.url}#comments`}
+            data-comment-key={headline.url}
+            data-login-href={`/auth/login?returnTo=${encodeURIComponent(`${headline.url}#comments`)}`}
+            aria-label="Comments"
+            hidden
+          >
+            <svg viewBox="0 0 16 16" width="1em" height="1em" fill="currentColor" aria-hidden="true">
+              <path d="M3 2h10a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H8.5L5 14.5V12H3a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z" />
+            </svg>
+            <span data-comment-count />
+          </a>
         </article>
       )}
 
