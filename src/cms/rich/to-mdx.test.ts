@@ -12,6 +12,24 @@ const p = (
 });
 
 describe("portableTextToMdx", () => {
+  test("footnote marks and notes become markdown footnotes", () => {
+    expect(
+      portableTextToMdx([
+        p("A claim.[^1] Another.[^side-note]"),
+        p("[^1]: The source, with care."),
+        p("[^side-note]: More."),
+      ]),
+    ).toBe(
+      "A claim.[^1] Another.[^side-note]\n\n[^1]: The source, with care.\n\n[^side-note]: More.\n",
+    );
+  });
+
+  test("brackets that are not footnote marks stay escaped", () => {
+    expect(portableTextToMdx([p("a [^ x] b [1]")])).toBe(
+      "a \\[^ x\\] b \\[1\\]\n",
+    );
+  });
+
   test("paragraphs and headings", () => {
     expect(
       portableTextToMdx([p("Title", { style: "h2" }), p("One."), p("Two.")]),
