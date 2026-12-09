@@ -989,16 +989,26 @@ $front-max: 1328px;
 }
 
 // Dark mode inverts the page, so black here is the white icon and number on
-// screen, inside the dark grey outline.
+// screen, inside the dark grey outline. Dark mode also inverts every svg a
+// second time to restore images, which would turn the icon black again, so
+// the icon opts out of that.
 html.dark-mode .comment-pill,
 html.dark-mode .comment-pill:hover {
   color: #000;
+
+  svg {
+    filter: none;
+  }
 }
 
 @media (prefers-color-scheme: dark) {
   html:not(.light-mode):not(.dark-mode) .comment-pill,
   html:not(.light-mode):not(.dark-mode) .comment-pill:hover {
     color: #000;
+
+    svg {
+      filter: none;
+    }
   }
 }
 
