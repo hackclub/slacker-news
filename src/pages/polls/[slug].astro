@@ -1,0 +1,29 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import PollCard from "../../components/PollCard.astro";
+import { getPoll, getSiteConfig } from "../../lib/content";
+import { cmsEnabled } from "#content-source";
+
+export const prerender = false;
+
+if (!cmsEnabled) return Astro.rewrite("/404");
+
+const site = await getSiteConfig();
+const poll = await getPoll(Astro.params.slug ?? "");
+if (!poll) return Astro.rewrite("/404");
+---
+
+<BaseLayout
+  title={poll.title}
+  siteTitle={site.title}
+  siteDescription={poll.description ?? site.description}
+>
+  <div class="archive-page polls-page">
+    <div class="section-label">POLL</div>
+    <hr class="section-rule" />
+    <div class="poll-box poll-box--single">
+      <PollCard poll={poll} />
+    </div>
+    <a href="/polls/" class="archive-link">All polls &rarr;</a>
+  </div>
+</BaseLayout>

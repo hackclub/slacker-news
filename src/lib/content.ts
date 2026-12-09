@@ -1,9 +1,20 @@
-import { getCollection, getEntry, type CollectionEntry } from "astro:content";
 import {
-  getRemotePosts,
-  selectRemote,
-  type RemoteEntry,
-} from "./remote-content";
+  cmsEnabled,
+  loadChangelogs,
+  loadPage,
+  loadPeople,
+  loadPolls,
+  loadPosts,
+  loadSiteSettings,
+} from "#content-source";
+import { getRemotePosts, selectRemote } from "./remote-content";
+import type {
+  ChangelogData,
+  PageData,
+  PollData,
+  PostData,
+  SourceEntry,
+} from "./content-source/types";
 import siteData from "../data/site.json";
 import changelogData from "../data/changelog.json";
 import acknowledgementsData from "../data/acknowledgements.json";
@@ -37,10 +48,9 @@ export type Post = {
     src: string;
     alt: string;
   };
-  /** A post from the repository, or one read from the CMS. */
-  entry: CollectionEntry<"posts"> | RemoteEntry;
-  /** The rendered post, for one read from the CMS. */
-  html?: string;
+  /** Only signed-in readers may see this post. */
+  membersOnly: boolean;
+  entry: SourceEntry<PostData>;
   responseTo?: string[];
   followUpTo?: string[];
   responses?: PostReference[];
@@ -70,7 +80,7 @@ export type LongChangelogEntry = ChangelogBase & {
     src: string;
     alt: string;
   };
-  entry: CollectionEntry<"changelogs">;
+  entry: SourceEntry<ChangelogData>;
   responseTo?: PostReference[];
   followUpTo?: PostReference[];
 };
@@ -82,6 +92,10 @@ export type AcknowledgementRole = "editor" | "technical" | "content";
 export type Acknowledgement = {
   name: string;
   slackId?: string;
+  /** From the person's byline in the CMS. */
+  bio?: string;
+  /** A picture they uploaded in the CMS. */
+  picture?: string;
   roles?: AcknowledgementRole[];
 };
 
@@ -145,6 +159,12 @@ function getAuthorSlackId(author: string | undefined): string | undefined {
     return undefined;
   }
 
+  // Articles brought over from Slack name their author by Slack ID.
+  const slackId = author
+    .trim()
+    .match(/^<?@?([UW][A-Z0-9]{6,})(?:\|[^>]*)?>?$/)?.[1];
+  if (slackId) return slackId;
+
   const normalizedAuthor = normalizeHandle(author);
   const matchingAcknowledgement = acknowledgementsData.find(
     (person) => normalizeHandle(person.name) === normalizedAuthor,
@@ -167,18 +187,27 @@ function getAuthorSlackIds(
   return authorArray.map((author) => getAuthorSlackId(author));
 }
 
+/** An attribute of a component tag, written `name="x"` or `name={"x"}`. */
+function tagAttribute(tag: string, name: string): string | undefined {
+  const match = new RegExp(
+    `\\b${name}=(?:"([^"]*)"|\\{"((?:[^"\\\\]|\\\\.)*)"\\})`,
+  ).exec(tag);
+  if (!match) return undefined;
+  return match[1] ?? match[2].replace(/\\(.)/g, "$1");
+}
+
 function replaceSlackMentionComponents(input: string): string {
-  return input.replace(
-    /<SlackMention\s+name="([^"]+)"\s+id="([^"]+)"\s*\/?>/g,
-    (_match, name) => `@${name}`,
-  );
+  return input.replace(/<SlackMention\b[^>]*\/?>/g, (tag) => {
+    const name = tagAttribute(tag, "name");
+    return name ? `@${name}` : "";
+  });
 }
 
 function replaceSlackChannelComponents(input: string): string {
-  return input.replace(
-    /<SlackChannel\s+id="([^"]+)"\s*\/?>/g,
-    (_match, id) => `#${id}`,
-  );
+  return input.replace(/<SlackChannel\b[^>]*\/?>/g, (tag) => {
+    const name = tagAttribute(tag, "label") ?? tagAttribute(tag, "id");
+    return name ? `#${name}` : "";
+  });
 }
 
 function stripMarkdown(input: string): string {
@@ -278,13 +307,23 @@ function extractTextBlocks(body: string): string[] {
     .filter(Boolean);
 }
 
+/** The paragraphs of an article's summary, blank-line separated. */
+function summaryParagraphs(summary: string | undefined): string[] {
+  return (summary ?? "")
+    .split(/\n{2,}/)
+    .map((paragraph) => stripMarkdown(paragraph))
+    .filter(Boolean);
+}
+
 function toExcerpt(entry: {
   body: string;
   data: { excerpt?: string };
 }): string {
-  const explicitExcerpt = entry.data.excerpt;
+  // The summary's first paragraph is the short description; the rest is for
+  // the front page (see summaryParagraphs).
+  const explicitExcerpt = summaryParagraphs(entry.data.excerpt)[0];
   if (explicitExcerpt) {
-    return stripMarkdown(explicitExcerpt);
+    return explicitExcerpt;
   }
 
   const blocks = extractTextBlocks(entry.body);
@@ -299,35 +338,56 @@ function toExcerpt(entry: {
 }
 
 export async function getSiteConfig(): Promise<SiteConfig> {
+  // In the CMS these are settings; the file serves the rest, and fills in
+  // anything an editor left empty.
+  const cms = await loadSiteSettings();
   return {
-    title: siteData.title,
-    description: siteData.description,
-    headlineOverride: siteData.headlineOverride ?? null,
+    title: cms?.title ?? siteData.title,
+    description: cms?.description ?? siteData.description,
+    headlineOverride: cms
+      ? (cms.headlineOverride ?? null)
+      : (siteData.headlineOverride ?? null),
   };
 }
 
 /**
- * `includeRemote: false` leaves out posts read from the CMS. The feed uses it
- * (see feed.xml.js): a bot posts every new feed item to Slack.
+ * Members-only posts are left out unless `includeProtected` is set, so a
+ * caller that does not think about them cannot leak one. Pass it only for a
+ * reader who is signed in.
+ *
+ * `includeRemote: false` leaves out posts read from another site's CMS. The
+ * feed uses it (see feed.xml.js): a bot posts every new feed item to Slack.
  */
 export async function getPosts({
+  includeProtected = false,
   includeRemote = true,
-}: { includeRemote?: boolean } = {}): Promise<Post[]> {
-  const files = await getCollection("posts");
-  // Posts from the CMS join the ones in the repository. A CMS post whose id
-  // is also a file is ignored unless CMS_OVERRIDE_FILES=1. If the CMS is down
-  // there are none, and nothing changes.
-  const remote = includeRemote
-    ? selectRemote(
-        await getRemotePosts(),
-        files.map((entry) => entry.id),
-      )
-    : [];
+}: { includeProtected?: boolean; includeRemote?: boolean } = {}): Promise<
+  Post[]
+> {
+  // A site without its own CMS can show posts published in another one. They
+  // join the files, except one whose id is also a file; if that CMS is down there
+  // are none, and nothing changes. See README, "Posts from the CMS".
+  const remote =
+    cmsEnabled || !includeRemote
+      ? []
+      : selectRemote(
+          await getRemotePosts(),
+          (await loadPosts()).map((entry) => entry.id),
+        ).map((entry): SourceEntry<PostData> => ({
+          id: entry.id,
+          data: {
+            ...entry.data,
+            authorSlackIds: entry.authorSlackIds?.filter(Boolean),
+          },
+          body: entry.body,
+          html: entry.html,
+          render: async () => ({ Content: null }),
+        }));
   const replaced = new Set(remote.map((entry) => entry.id));
-  const posts: (CollectionEntry<"posts"> | RemoteEntry)[] = [
-    ...files.filter((entry) => !replaced.has(entry.id)),
+  const posts = [
+    ...(await loadPosts()).filter((entry) => !replaced.has(entry.id)),
     ...remote,
-  ];
+  ].filter((entry) => includeProtected || !entry.data.membersOnly);
 
   const processedPosts: Post[] = posts
     .sort((a, b) => b.data.date.getTime() - a.data.date.getTime())
@@ -361,22 +421,26 @@ export async function getPosts({
         title: entry.data.title,
         author: entry.data.author,
         authorSlackIds:
-          "html" in entry
-            ? entry.authorSlackIds?.map((id) => id || undefined)
-            : getAuthorSlackIds(entry.data.author),
+          entry.data.authorSlackIds ?? getAuthorSlackIds(entry.data.author),
         category,
         date: entry.data.date,
-        html: "html" in entry ? entry.html : undefined,
         excerpt: toExcerpt({ body: entry.body!, data: entry.data }),
+        // An MDX article names its preview in front matter. A CMS article uses
+        // its summary: one of several paragraphs is what the front page shows
+        // when this is the headline, and a one-paragraph summary is only a
+        // description.
         frontPagePreview: entry.data.frontPagePreview
           ? entry.data.frontPagePreview
               .split(/\n{2,}/)
               .map((p: string) => stripMarkdown(p))
               .filter(Boolean)
-          : undefined,
+          : summaryParagraphs(entry.data.excerpt).length > 1
+            ? summaryParagraphs(entry.data.excerpt)
+            : undefined,
         paragraphs,
         readingTime: Math.max(1, Math.ceil(wordCount / 200)),
         leadingImage,
+        membersOnly: Boolean(entry.data.membersOnly),
         entry,
         responseTo,
         followUpTo,
@@ -385,7 +449,7 @@ export async function getPosts({
 
   for (const post of processedPosts) {
     for (const otherPost of processedPosts) {
-      if (otherPost.responseTo?.includes(post.slug)) {
+      if (otherPost.responseTo?.some((ref) => sameArticle(ref, post.slug))) {
         if (!post.responses) post.responses = [];
         const exists = post.responses.some((r) => r.slug === otherPost.slug);
         if (!exists) {
@@ -396,7 +460,7 @@ export async function getPosts({
           });
         }
       }
-      if (otherPost.followUpTo?.includes(post.slug)) {
+      if (otherPost.followUpTo?.some((ref) => sameArticle(ref, post.slug))) {
         if (!post.followUps) post.followUps = [];
         const exists = post.followUps.some((f) => f.slug === otherPost.slug);
         if (!exists) {
@@ -413,16 +477,40 @@ export async function getPosts({
   return processedPosts;
 }
 
-export async function getChangelogEntries(): Promise<ChangelogEntry[]> {
-  const shortEntries: ShortChangelogEntry[] = changelogData.map((entry) => ({
-    kind: "short",
-    change: entry.change,
-    date: entry.date,
-    author: entry.author,
-    slackIds: getAuthorSlackIds(entry.author),
-  }));
+/**
+ * Whether a reference ("response to", "follow-up to") names an article. The
+ * CMS picker stores the slug alone, which survives a change of category; the
+ * MDX files write `category/slug`. Either matches.
+ */
+function sameArticle(reference: string, slug: string): boolean {
+  const last = (text: string) => text.trim().split("/").pop();
+  return last(reference) === last(slug);
+}
 
-  const longCollection = await getCollection("changelogs");
+export async function getChangelogEntries(): Promise<ChangelogEntry[]> {
+  const changelogs = await loadChangelogs();
+  // In the CMS a one-line entry is a changelog with no body: its title is the
+  // change. Without the CMS they come from src/data/changelog.json.
+  const isShort = (entry: SourceEntry<ChangelogData>) =>
+    cmsEnabled && !entry.body.trim();
+  const shortEntries: ShortChangelogEntry[] = cmsEnabled
+    ? changelogs.filter(isShort).map((entry) => ({
+        kind: "short",
+        change: entry.data.title,
+        date: entry.data.date.toISOString().slice(0, 10),
+        author: entry.data.author,
+        slackIds:
+          entry.data.authorSlackIds ?? getAuthorSlackIds(entry.data.author),
+      }))
+    : changelogData.map((entry) => ({
+        kind: "short",
+        change: entry.change,
+        date: entry.date,
+        author: entry.author,
+        slackIds: getAuthorSlackIds(entry.author),
+      }));
+
+  const longCollection = changelogs.filter((entry) => !isShort(entry));
   const posts = await getPosts();
   const resolveSlugs = (
     raw: string | string[] | undefined,
@@ -430,7 +518,7 @@ export async function getChangelogEntries(): Promise<ChangelogEntry[]> {
     if (!raw) return undefined;
     const slugs = Array.isArray(raw) ? raw : [raw];
     const refs = slugs
-      .map((slug) => posts.find((p) => p.slug === slug))
+      .map((slug) => posts.find((p) => sameArticle(p.slug, slug)))
       .filter((p): p is Post => Boolean(p))
       .map((p) => ({ slug: p.slug, url: p.url, title: p.title }));
     return refs.length ? refs : undefined;
@@ -451,7 +539,8 @@ export async function getChangelogEntries(): Promise<ChangelogEntry[]> {
       title: entry.data.title,
       date: dateString,
       author: entry.data.author,
-      slackIds: getAuthorSlackIds(entry.data.author),
+      slackIds:
+        entry.data.authorSlackIds ?? getAuthorSlackIds(entry.data.author),
       excerpt: toExcerpt({ body: entry.body!, data: entry.data }),
       paragraphs,
       readingTime: Math.max(1, Math.ceil(wordCount / 200)),
@@ -470,7 +559,8 @@ export async function getChangelogEntries(): Promise<ChangelogEntry[]> {
 }
 
 export async function getAcknowledgements(): Promise<Acknowledgement[]> {
-  return acknowledgementsData as Acknowledgement[];
+  // In the CMS the people are bylines; the file serves the rest.
+  return ((await loadPeople()) ?? acknowledgementsData) as Acknowledgement[];
 }
 
 function hasRole(person: Acknowledgement, role: AcknowledgementRole): boolean {
@@ -593,8 +683,8 @@ export function formatStoryDate(date: Date): string {
 
 export async function getPageEntry(
   slug: string,
-): Promise<CollectionEntry<"pages">> {
-  const entry = await getEntry("pages", slug);
+): Promise<SourceEntry<PageData>> {
+  const entry = await loadPage(slug);
   if (!entry) {
     throw new Error(`Missing required content entry pages/${slug}`);
   }
@@ -608,7 +698,7 @@ export { truncateWords };
 // an article page. Slugs that match nothing are dropped.
 export type LinkedStory = PostReference & {
   authors?: string | string[];
-  slackIds?: string[];
+  slackIds?: (string | undefined)[];
 };
 
 export function linkedStories(
@@ -646,4 +736,117 @@ export function linkedStories(
     }
     return [];
   });
+}
+
+// ---------------------------------------------------------------------------
+// Author pages
+// ---------------------------------------------------------------------------
+
+const SLACK_ID = /^<?@?[UW][A-Z0-9]{6,}(?:\|[^>]*)?>?$/;
+
+/** The address of an author's page, from the name an article credits. */
+export function authorSlug(name: string): string {
+  return normalizeHandle(name)
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+}
+
+/**
+ * Where a credited name links to, or nothing when it cannot: an article from
+ * Slack may name its author by Slack ID alone, which has no page.
+ */
+export function authorHref(name: string): string | undefined {
+  if (SLACK_ID.test(name.trim())) return undefined;
+  const slug = authorSlug(name);
+  return slug ? `/authors/${slug}/` : undefined;
+}
+
+function creditedNames(post: Post): string[] {
+  const bylines = Array.isArray(post.author)
+    ? post.author
+    : post.author
+      ? [post.author]
+      : [];
+  return bylines.flatMap(splitAuthors);
+}
+
+export type AuthorPage = {
+  name: string;
+  bio?: string;
+  /** Their uploaded picture, else their Slack picture. */
+  picture?: string;
+  slackId?: string;
+  /** Posts the author wrote or co-wrote, newest first. */
+  posts: Post[];
+};
+
+/**
+ * Everything an author's page shows. Posts are found by credited name, so a
+ * post with several authors is on each of their pages. Members-only posts are
+ * left out unless the reader is signed in.
+ */
+export async function getAuthorPage(
+  slug: string,
+  { includeProtected = false }: { includeProtected?: boolean } = {},
+): Promise<AuthorPage | undefined> {
+  const posts: Post[] = [];
+  let name: string | undefined;
+  for (const post of await getPosts({ includeProtected })) {
+    const credited = creditedNames(post).find(
+      (author) => authorSlug(author) === slug,
+    );
+    if (!credited) continue;
+    name ??= credited;
+    posts.push(post);
+  }
+  const person = (await getAcknowledgements()).find(
+    (candidate) => authorSlug(candidate.name) === slug,
+  );
+  // Someone with a bio but no article yet still has a page.
+  if (!name && !person?.bio) return undefined;
+  return {
+    name: normalizeWhitespace(
+      (person?.name ?? name ?? slug).replace(/^@+/, ""),
+    ),
+    bio: person?.bio,
+    picture:
+      person?.picture ??
+      (person?.slackId
+        ? `https://cachet.hackclub.com/users/${encodeURIComponent(person.slackId)}/r`
+        : undefined),
+    slackId: person?.slackId,
+    posts,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Polls
+// ---------------------------------------------------------------------------
+
+export type Poll = PollData & { status: "open" | "closed" };
+
+/**
+ * Polls that have opened, newest first. A poll that has not opened yet is
+ * not shown, and neither is any poll without the CMS.
+ */
+export async function getPolls(now = new Date()): Promise<Poll[]> {
+  return (await loadPolls())
+    .filter((poll) => poll.startsAt <= now)
+    .map((poll) => ({
+      ...poll,
+      status: poll.endsAt > now ? ("open" as const) : ("closed" as const),
+    }))
+    .sort((a, b) => b.startsAt.getTime() - a.startsAt.getTime());
+}
+
+export async function getPoll(slug: string): Promise<Poll | undefined> {
+  return (await getPolls()).find((poll) => poll.slug === slug);
+}
+
+/** The most recent poll, if it is still open. */
+export async function getCurrentPoll(): Promise<Poll | undefined> {
+  const [latest] = await getPolls();
+  return latest?.status === "open" ? latest : undefined;
 }
