@@ -3,6 +3,10 @@ import BaseLayout from "../../layouts/BaseLayout.astro";
 import { bylineTransitionName, excerptTransitionName, titleTransitionName } from "../../lib/transitions";
 import AuthorList from "../../components/AuthorList.astro";
 import SubmitFollowUp from "../../components/SubmitFollowUp.astro";
+import Comments from "../../components/Comments.astro";
+import CommentCount from "../../components/CommentCount.astro";
+import CommentsSkeleton from "../../components/CommentsSkeleton.astro";
+import CommentsHash from "../../components/CommentsHash.astro";
 import { formatStoryDate, getChangelogEntries, getPosts, getSiteConfig, linkedStories, type LongChangelogEntry } from "../../lib/content";
 import Byline from "../../components/Byline.astro";
 import { render } from "astro:content";
@@ -57,6 +61,7 @@ const followUpLinks = linkedStories(changelog.followUpTo?.map((ref) => ref.slug)
         </span>
         {" — "}
         <time>{formatStoryDate(new Date(`${changelog.date}T00:00:00Z`))}</time>
+        {" "}<CommentCount articleKey={changelog.url} server:defer />
       </div>
       <hr class="story-rule" />
     </header>
@@ -94,6 +99,11 @@ const followUpLinks = linkedStories(changelog.followUpTo?.map((ref) => ref.slug)
     </div>
 
     <SubmitFollowUp />
+
+    <Comments articleKey={changelog.url} server:defer>
+      <CommentsSkeleton slot="fallback" />
+    </Comments>
+    <CommentsHash />
 
     <footer class="story-footer">
       <a href="/changelogs/">&larr; All changelogs</a>
