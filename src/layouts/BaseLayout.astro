@@ -617,17 +617,57 @@ const socialImageAlt = openGraphImageAlt ?? `${siteTitle} social preview`;
     <script is:inline define:vars={{ cookie: LOGGED_IN_COOKIE }}>
       // Prerendered pages cannot know who is reading, so they ship a "Log in"
       // button. The sn_in marker cookie, set at login and while comments load,
-      // turns it into "Log out" for readers who are signed in.
+      // turns it into "Log out" for readers who are signed in. A reader who
+      // is signed in without that cookie (their session predates it, or it was
+      // cleared) is found out by asking the session endpoint once; the answer
+      // sets the cookie so later pages need no request. Readers found to be
+      // signed out are not asked again in the same tab until they click Log in.
       (function () {
+        var ASKED = "sn_session_asked";
+        function marked() {
+          return document.cookie.split("; ").indexOf(cookie + "=1") !== -1;
+        }
         function showLogOut() {
           var button = document.getElementById("auth-button");
           if (!button || button.getAttribute("href") === "/auth/logout") return;
-          if (document.cookie.split("; ").indexOf(cookie + "=1") === -1) return;
+          if (!marked()) return;
           button.setAttribute("href", "/auth/logout");
           button.textContent = "Log out";
         }
+        function askSession() {
+          if (marked()) return;
+          try {
+            if (sessionStorage.getItem(ASKED)) return;
+            sessionStorage.setItem(ASKED, "1");
+          } catch (_error) {
+            return;
+          }
+          fetch("/api/auth/get-session", { credentials: "same-origin", cache: "no-store" })
+            .then(function (response) {
+              return response.ok ? response.json() : null;
+            })
+            .then(function (data) {
+              if (!data || !data.user) return;
+              document.cookie =
+                cookie + "=1; Path=/; Max-Age=2592000; SameSite=Lax" +
+                (location.protocol === "https:" ? "; Secure" : "");
+              showLogOut();
+            })
+            .catch(function () {});
+        }
+        document.addEventListener("click", function (event) {
+          var button = event.target.closest && event.target.closest("#auth-button");
+          if (!button) return;
+          try {
+            sessionStorage.removeItem(ASKED);
+          } catch (_error) {}
+        });
         showLogOut();
-        document.addEventListener("astro:after-swap", showLogOut);
+        askSession();
+        document.addEventListener("astro:after-swap", function () {
+          showLogOut();
+          askSession();
+        });
       })();
     </script>
     <script is:inline>
