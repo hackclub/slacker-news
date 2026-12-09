@@ -16,7 +16,7 @@ import HomepageSlackColumns from "../components/HomepageSlackColumns.astro";
 import ColumnFeedCard from "../components/ColumnFeedCard.astro";
 import Byline from "../components/Byline.astro";
 import type { BylineSource } from "../lib/byline";
-import { bylineTransitionName, excerptTransitionName, titleTransitionName } from "../lib/transitions";
+import { bylineTransitionName, excerptTransitionName, readingTimeTransitionName, titleTransitionName } from "../lib/transitions";
 import { getColumnFeedItems } from "../lib/column-feed";
 import { cacheForSignedOutReaders } from "../lib/page-cache";
 import { paragraphsHtml, renderOpeningHtml } from "../lib/lead-excerpt";
@@ -72,6 +72,7 @@ const slackNewsCandidates = newsItems.flatMap((item) =>
         url: item.article.url,
         title: item.article.title,
         excerpt: "",
+        readingTime: item.readingTime,
         body: undefined as string | undefined,
         // Same blocks as the article page, so quotes (including a leading
         // italic note) stay out of the excerpt, as they do for posts.
@@ -91,8 +92,8 @@ const slackNewsCandidates = newsItems.flatMap((item) =>
 
 const allCandidates = [
   ...slackNewsCandidates,
-  ...allNews.map((p) => ({ slug: p.slug, url: p.url, title: p.title, excerpt: p.excerpt, paragraphs: p.paragraphs, body: p.entry.body, date: p.date, leadingImage: p.leadingImage, byline: { authors: p.author, slackIds: p.authorSlackIds } as BylineSource })),
-  ...longChangelogs.map((c) => ({ slug: c.slug, url: c.url, title: c.title, excerpt: c.excerpt, paragraphs: c.paragraphs, body: c.body, date: new Date(`${c.date}T00:00:00Z`), leadingImage: c.leadingImage, byline: { authors: c.author, slackIds: c.slackIds } as BylineSource })),
+  ...allNews.map((p) => ({ slug: p.slug, url: p.url, title: p.title, excerpt: p.excerpt, readingTime: p.readingTime, paragraphs: p.paragraphs, body: p.entry.body, date: p.date, leadingImage: p.leadingImage, byline: { authors: p.author, slackIds: p.authorSlackIds } as BylineSource })),
+  ...longChangelogs.map((c) => ({ slug: c.slug, url: c.url, title: c.title, excerpt: c.excerpt, readingTime: c.readingTime, paragraphs: c.paragraphs, body: c.body, date: new Date(`${c.date}T00:00:00Z`), leadingImage: c.leadingImage, byline: { authors: c.author, slackIds: c.slackIds } as BylineSource })),
 ].sort((a, b) => b.date.getTime() - a.date.getTime());
 
 const headline = site.headlineOverride
@@ -193,18 +194,21 @@ function getSlackHomepageLimit(column: { homepageLimit?: number; homepageFetchLi
               />
             </div>
           </div>
-          <a
-            class="comment-pill comment-pill--lead"
-            href={`${headline.url}#comments`}
-            data-comment-key={headline.url}
-            data-login-href={`/auth/login?returnTo=${encodeURIComponent(`${headline.url}#comments`)}`}
-            hidden
-          >
-            <svg viewBox="0 0 16 16" width="1em" height="1em" fill="currentColor" aria-hidden="true">
-              <path d="M3 2h10a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H8.5L5 14.5V12H3a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z" />
-            </svg>
-            <span data-comment-count />
-          </a>
+          <div class="lead-meta">
+            <span class="reading-time" data-vt-reading-time={readingTimeTransitionName(headline.url)}>{headline.readingTime} min read</span>
+            <a
+              class="comment-pill comment-pill--lead"
+              href={`${headline.url}#comments`}
+              data-comment-key={headline.url}
+              data-login-href={`/auth/login?returnTo=${encodeURIComponent(`${headline.url}#comments`)}`}
+              hidden
+            >
+              <svg viewBox="0 0 16 16" width="1em" height="1em" fill="currentColor" aria-hidden="true">
+                <path d="M3 2h10a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H8.5L5 14.5V12H3a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z" />
+              </svg>
+              <span data-comment-count />
+            </a>
+          </div>
         </article>
       )}
 
