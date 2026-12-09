@@ -121,6 +121,7 @@ for (const category of POST_CATEGORIES) {
         excerpt: frontmatter.excerpt,
         response_to: joined(frontmatter.responseTo),
         follow_up_to: joined(frontmatter.followUpTo),
+        series: frontmatter.series,
         legacy_id: frontmatter.id,
         body_format: "mdx",
         body,
@@ -325,6 +326,15 @@ const seed = {
         author,
         excerpt,
         ...references,
+        {
+          slug: "series",
+          label: "Series",
+          type: "string",
+          options: {
+            helpText:
+              "The name of the series this article is part of, spelled the same in every part, such as Shops are crabs. The articles of a series are listed together in a panel, oldest first. Leave empty for a single article.",
+          },
+        },
         {
           slug: "members_only",
           label: "Members only",

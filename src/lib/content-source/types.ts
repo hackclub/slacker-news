@@ -25,6 +25,8 @@ export type PostData = {
   frontPagePreview?: string;
   responseTo?: string | string[];
   followUpTo?: string | string[];
+  /** The series this post is part of, by name. */
+  series?: string;
   /** Only readers who are signed in may see this post. Set in the CMS. */
   membersOnly?: boolean;
 };

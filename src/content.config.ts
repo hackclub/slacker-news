@@ -15,6 +15,7 @@ const posts = defineCollection({
     excerpt: z.string().optional(),
     responseTo: z.union([z.string(), z.array(z.string())]).optional(),
     followUpTo: z.union([z.string(), z.array(z.string())]).optional(),
+    series: z.string().optional(),
   }),
 });
 
