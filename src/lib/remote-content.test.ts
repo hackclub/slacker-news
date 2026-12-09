@@ -138,6 +138,28 @@ describe("remotePosts", () => {
     expect(t.calls.length).toBe(2);
   });
 
+  test("uses the old answer while a new one loads", async () => {
+    let release: (response: Response) => void = () => {};
+    let first = true;
+    const t = make(() => {
+      if (first) {
+        first = false;
+        return Promise.resolve(reply(feed(post({ id: "news/one" }))));
+      }
+      return new Promise<Response>((resolve) => {
+        release = resolve;
+      });
+    });
+    expect((await t.get()).map((e) => e.id)).toEqual(["news/one"]);
+    t.tick(61_000);
+    // The CMS has not answered, yet the call returns at once with the old one.
+    expect((await t.get()).map((e) => e.id)).toEqual(["news/one"]);
+    expect(t.calls.length).toBe(2);
+    release(reply(feed(post({ id: "news/two" }))));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect((await t.get()).map((e) => e.id)).toEqual(["news/two"]);
+  });
+
   test("returns nothing, and does not throw, when the CMS is down", async () => {
     const t = make(async () => {
       throw new Error("connect ECONNREFUSED");
