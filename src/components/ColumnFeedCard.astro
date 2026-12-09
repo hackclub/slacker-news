@@ -54,8 +54,10 @@ const excerptClass = variant === "opinion" ? "opinion-excerpt" : "story-block-ex
     ) : (
       <p class={excerptClass} data-vt-excerpt={excerptTransitionName(href)}>{truncatedExcerpt}</p>
     )}
-    <span class="reading-time" data-vt-reading-time={readingTimeTransitionName(href)}>{isSlack ? item.readingTime : item.post.readingTime} min read</span>
-    {!isSlack && <>{" "}<CommentCount articleKey={href} href={`${href}#comments`} server:defer /></>}
+    <div class="card-meta-row">
+      <span class="reading-time" data-vt-reading-time={readingTimeTransitionName(href)}>{isSlack ? item.readingTime : item.post.readingTime} min read</span>
+      {!isSlack && <CommentCount articleKey={href} href={`${href}#comments`} loginFirst server:defer />}
+    </div>
   </article>
 ) : (
   <a href={href} class:list={[cardClass]}>
