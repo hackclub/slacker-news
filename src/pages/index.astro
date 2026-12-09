@@ -69,7 +69,7 @@ const slackNewsCandidates = newsItems.flatMap((item) =>
 const allCandidates = [
   ...slackNewsCandidates,
   ...allNews.map((p) => ({ slug: p.slug, url: p.url, title: p.title, excerpt: p.excerpt, paragraphs: p.paragraphs, body: p.entry.body, date: p.date, leadingImage: p.leadingImage, byline: { authors: p.author, slackIds: p.authorSlackIds } as BylineSource })),
-  ...longChangelogs.map((c) => ({ slug: c.slug, url: c.url, title: c.title, excerpt: c.excerpt, paragraphs: c.paragraphs, body: c.entry.body, date: new Date(`${c.date}T00:00:00Z`), leadingImage: c.leadingImage, byline: { authors: c.author, slackIds: c.slackIds } as BylineSource })),
+  ...longChangelogs.map((c) => ({ slug: c.slug, url: c.url, title: c.title, excerpt: c.excerpt, paragraphs: c.paragraphs, body: c.body, date: new Date(`${c.date}T00:00:00Z`), leadingImage: c.leadingImage, byline: { authors: c.author, slackIds: c.slackIds } as BylineSource })),
 ].sort((a, b) => b.date.getTime() - a.date.getTime());
 
 const headline = site.headlineOverride

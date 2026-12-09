@@ -15,6 +15,8 @@
  *     "responseTo": "news/x", "followUpTo": ["news/y"],
  *     "body": "text the excerpts are cut from", "html": "the rendered post" } ] }
  *
+ * An id under `changelogs/` is a long-form changelog, not a post.
+ *
  * Only published posts are served. Entries that break the contract are
  * dropped one by one; the rest still show.
  */
@@ -42,7 +44,7 @@ export type RemoteEntry = {
 };
 
 const YOUTUBE = ["www.youtube.com", "www.youtube-nocookie.com"];
-const ID = /^(essays|news|opinion)\/[a-z0-9][a-z0-9-]{0,120}$/;
+const ID = /^(essays|news|opinion|changelogs)\/[a-z0-9][a-z0-9-]{0,120}$/;
 const MAX_POSTS = 2000;
 const MAX_BYTES = 8 * 1024 * 1024;
 

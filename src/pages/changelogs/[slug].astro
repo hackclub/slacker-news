@@ -30,7 +30,8 @@ if (!changelog) {
   throw new Error(`No longform changelog found for slug "${slug}"`);
 }
 
-const { Content } = await render(changelog.entry);
+// A changelog from the CMS arrives rendered; one from the repository is compiled.
+const Content = changelog.entry ? (await render(changelog.entry)).Content : undefined;
 const posts = await getPosts();
 const responseLinks = linkedStories(changelog.responseTo?.map((ref) => ref.slug), posts, entries);
 const followUpLinks = linkedStories(changelog.followUpTo?.map((ref) => ref.slug), posts, entries);
@@ -89,7 +90,7 @@ const followUpLinks = linkedStories(changelog.followUpTo?.map((ref) => ref.slug)
     )}
 
     <div class="story-body" data-vt-body={excerptTransitionName(Astro.url.pathname)}>
-      <Content />
+      {Content ? <Content /> : <Fragment set:html={changelog.html} />}
     </div>
 
     <SubmitFollowUp />
