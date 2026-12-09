@@ -8,9 +8,11 @@ import { getComments } from "../lib/comments";
 interface Props {
   // The article's path, such as /news/some-slug/.
   articleKey: string;
+  // Where the pill links. Defaults to the comments on the current page.
+  href?: string;
 }
 
-const { articleKey } = Astro.props;
+const { articleKey, href = "#comments" } = Astro.props;
 
 // No viewer and no cookies: a response that sets a cookie would not be cached.
 Astro.response.headers.set("Cache-Control", "public, s-maxage=60, stale-while-revalidate=300");
@@ -21,25 +23,59 @@ const count = result.status === "ok" && result.card ? result.comments.length : 0
 
 {
   count > 0 && (
-    <a class="comment-pill" href="#comments">
-      {count.toLocaleString("en-US")} {count === 1 ? "comment" : "comments"}
+    <a
+      class="comment-pill"
+      href={href}
+      aria-label={`${count.toLocaleString("en-US")} ${count === 1 ? "comment" : "comments"}`}
+    >
+      <svg viewBox="0 0 16 16" width="1em" height="1em" fill="currentColor" aria-hidden="true">
+        <path d="M3 2h10a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H8.5L5 14.5V12H3a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z" />
+      </svg>
+      <span aria-hidden="true">{count.toLocaleString("en-US")}</span>
     </a>
   )
 }
 
 <style>
+  /* Dark grey with white text. The page is inverted wholesale in dark mode,
+     so the dark-mode colors below are written pre-inversion: black and white
+     here read as a white pill with dark text on screen. */
   .comment-pill {
-    display: inline-block;
-    padding: 0 0.5em;
-    border: 1px solid currentColor;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3em;
+    padding: 0 0.6em;
     border-radius: 999px;
+    background: #444;
+    color: #fff;
     font-size: 0.8em;
-    line-height: 1.5;
+    line-height: 1.6;
     text-decoration: none;
     white-space: nowrap;
+    vertical-align: middle;
   }
 
   .comment-pill:hover {
-    text-decoration: underline;
+    background: #222;
+  }
+
+  :global(html.dark-mode) .comment-pill {
+    background: #000;
+    color: #fff;
+  }
+
+  :global(html.dark-mode) .comment-pill:hover {
+    background: #333;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :global(html:not(.light-mode):not(.dark-mode)) .comment-pill {
+      background: #000;
+      color: #fff;
+    }
+
+    :global(html:not(.light-mode):not(.dark-mode)) .comment-pill:hover {
+      background: #333;
+    }
   }
 </style>
