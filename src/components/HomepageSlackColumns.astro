@@ -1,6 +1,7 @@
 ---
 import IndigestMetadata from "./IndigestMetadata.astro";
 import SlackRichText from "./SlackRichText.astro";
+import { slackMessageMrkdwn } from "../lib/slack-rich-text";
 import Byline from "./Byline.astro";
 import { excerptTransitionName, titleTransitionName } from "../lib/transitions";
 import { getSlackColumnData, getSlackColumns, firstMetadataValue } from "../lib/indigest";
@@ -76,7 +77,7 @@ function getMessagesPerRow(column: { homepageMessagesPerRow?: number }): number 
               </a>
               {" "}<Byline slackUserId={message.userId} slackUserName={message.userName} href={`/slack/${encodeURIComponent(column.column)}/${encodeURIComponent(message.slackTs)}/`} />
             </h3>
-            <span data-vt-excerpt={excerptTransitionName(`/slack/${encodeURIComponent(column.column)}/${encodeURIComponent(message.slackTs)}/`)}><SlackRichText text={message.text} /></span>
+            <span data-vt-excerpt={excerptTransitionName(`/slack/${encodeURIComponent(column.column)}/${encodeURIComponent(message.slackTs)}/`)}><SlackRichText text={slackMessageMrkdwn(message)} /></span>
             {column.showMetadata && <IndigestMetadata metadata={message.metadata} schema={column.metadataSchema} compact />}
           </article>
          

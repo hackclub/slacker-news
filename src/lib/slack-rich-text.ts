@@ -195,8 +195,15 @@ export function parseSlackBlocks(input: string): SlackBlock[] {
   return quoteLeadingItalics(blocks);
 }
 
+// A message's text for display: Slack mrkdwn (links, channels, bold) when
+// stored, else the plain text. Quote lines carry a "> " marker in mrkdwn;
+// there is no quote rendering on cards, so the marker is dropped.
+export function slackMessageMrkdwn(message: { text: string; formattedText?: string | null }): string {
+  return message.formattedText ? message.formattedText.replace(/^(?:&gt;|>) ?/gm, "") : message.text;
+}
+
 export function truncateSlackWords(input: string, count: number): string {
-  const words = input.replace(/\s+/g, " ").trim().split(" ").filter(Boolean);
+  const words = input.replace(/\s+/g, " ").trim().match(/(?:<[^>]*>|\S)+/g) ?? [];
   const wordWeight = (word: string) => word.split(/-+/).filter(Boolean).length;
   const totalWeight = words.reduce((sum, word) => sum + wordWeight(word), 0);
   if (totalWeight <= count) return input;

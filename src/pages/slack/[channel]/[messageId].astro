@@ -6,6 +6,7 @@ import { getIndigestMessage, getIndigestMetadataSchema, getSlackColumn,  slackLi
 import IndigestMetadata from "../../../components/IndigestMetadata.astro";
 import SlackMention from "../../../components/SlackMention.astro";
 import SlackRichText from "../../../components/SlackRichText.astro";
+import { slackMessageMrkdwn } from "../../../lib/slack-rich-text";
 import SlackAvatar from "../../../components/SlackAvatar.astro";
 
 export const prerender = false;
@@ -105,7 +106,7 @@ if (!column || !message) {
       </header>
 
       <div class="story-body slack-story-body" data-vt-body={excerptTransitionName(Astro.url.pathname)}>
-        {slackParagraphs(message.text).map((paragraph) => (
+        {slackParagraphs(slackMessageMrkdwn(message)).map((paragraph) => (
           <div class="slack-paragraph"><SlackRichText text={paragraph} /></div>
         ))}
         {column.showMetadata && <IndigestMetadata metadata={message.metadata} schema={metadataSchema} />}
