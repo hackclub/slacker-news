@@ -124,6 +124,25 @@ const formatDate = (timestamp: string) =>
     margin: 0.25rem 0;
   }
 
+  /* Quotes and dividers in a comment, in the way articles show them. */
+  .comment-body :global(blockquote) {
+    margin: 0.4rem 0;
+    padding: 0.1em 0 0.1em 0.9em;
+    border-left: 3px solid #000;
+    color: #333;
+    font-style: italic;
+  }
+
+  .comment-body :global(blockquote p) {
+    margin: 0.15rem 0;
+  }
+
+  .comment-body :global(hr) {
+    margin: 0.6rem 0;
+    border: 0;
+    border-top: 1px solid #ccc;
+  }
+
   .comment a {
     color: inherit;
     text-decoration: underline;

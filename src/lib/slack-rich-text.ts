@@ -19,6 +19,7 @@ export function decodeSlackEntities(text: string): string {
 export type SlackBlock =
   | { type: "paragraph"; text: string }
   | { type: "quote"; lines: string[] }
+  | { type: "divider" }
   | { type: "code"; text: string }
   | { type: "heading"; level: 2 | 3 | 4; text: string }
   | {
@@ -125,6 +126,9 @@ function columnAlign(divider: string): SlackTableAlign {
 
 // Markdown headings: "#" is the largest, below the article's own title.
 const headingLine = /^(#{1,3})\s+(.+)$/;
+// A line of three or more dashes, asterisks, underscores or rule characters
+// on its own: Slack's divider, or markdown's horizontal rule.
+const dividerLine = /^\s*(?:-{3,}|\*{3,}|_{3,}|[—―─━]{3,})\s*$/;
 
 export function parseSlackBlocks(input: string): SlackBlock[] {
   const blocks: SlackBlock[] = [];
@@ -146,6 +150,9 @@ export function parseSlackBlocks(input: string): SlackBlock[] {
           i += 1;
         }
         blocks.push({ type: "quote", lines: quoted });
+      } else if (dividerLine.test(line)) {
+        blocks.push({ type: "divider" });
+        i += 1;
       } else if (tableRow.test(line) && tableDivider.test(lines[i + 1] ?? "")) {
         // A markdown table: a header row, a |---|:--:| divider, then rows.
         const header = tableCells(line);
