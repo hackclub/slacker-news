@@ -7,11 +7,13 @@
  *
  *  - rich-review: comments, suggested edits and Slack mentions in the
  *    rich-text editor.
+ *  - slack-picker: search as you type in the Slack insert forms.
  *  - submitter-ui: takes editors-only pages and buttons off a submitter's screen.
  *  - profile-page: the Profile page, as React, because it uploads a picture.
  *  - sidebar: the "Links and visibility" section and the fields it holds.
  */
 import "./rich-review";
+import "./slack-picker";
 import "./submitter-ui";
 import { profilePages } from "./profile-page";
 import { SidebarSlots, sidebarWidgets } from "./sidebar";
