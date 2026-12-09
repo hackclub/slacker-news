@@ -38,6 +38,7 @@ if (!displayName || /^[UW][A-Z0-9]+$/.test(displayName)) {
 <a
   href={`https://hackclub.slack.com/team/${encodeURIComponent(id)}`}
   class="slack_user"
+  title={pending ? undefined : `@${displayName}`}
   data-slack-pending={pending ? id : undefined}
   target="_blank"
   rel="noreferrer noopener"
