@@ -11,7 +11,7 @@
 import type { APIRoute } from "astro";
 import mdxRenderer from "@astrojs/mdx/server.js";
 import { experimental_AstroContainer as AstroContainer } from "astro/container";
-import { cmsEnabled, loadPosts } from "#content-source";
+import { cmsEnabled, loadChangelogs, loadPosts } from "#content-source";
 import { CONTRACT_VERSION } from "../../../lib/remote-content";
 
 export const prerender = false;
@@ -43,6 +43,28 @@ async function build(): Promise<string> {
     } catch (error) {
       // One post that will not render must not take the others with it.
       console.warn(`public posts: skipped ${entry.id}: ${error}`);
+    }
+  }
+  // Long-form changelogs go in the same list, under `changelogs/`. A changelog
+  // with no text is one of the short entries kept in a data file, not an
+  // article, so it is left out.
+  for (const entry of (await loadChangelogs()).filter((e) => e.body.trim())) {
+    try {
+      const { Content } = await entry.render();
+      posts.push({
+        id: `changelogs/${entry.id}`,
+        title: entry.data.title,
+        date: entry.data.date.toISOString(),
+        author: entry.data.author,
+        authorSlackIds: entry.data.authorSlackIds,
+        excerpt: entry.data.excerpt,
+        responseTo: entry.data.responseTo,
+        followUpTo: entry.data.followUpTo,
+        body: entry.body,
+        html: await container.renderToString(Content),
+      });
+    } catch (error) {
+      console.warn(`public posts: skipped changelog ${entry.id}: ${error}`);
     }
   }
   return JSON.stringify({ version: CONTRACT_VERSION, posts });
