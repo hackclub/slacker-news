@@ -1,4 +1,5 @@
 ---
+import SlackAvatar from "./SlackAvatar.astro";
 import SlackMention from "./SlackMention.astro";
 import SlackMrkdwnBody from "./SlackMrkdwnBody.astro";
 import {
@@ -36,6 +37,7 @@ const formatDate = (timestamp: string) =>
 
 <li class="comment" id={commentAnchor(comment.slackTs)}>
   <p class="comment-meta">
+    <SlackAvatar id={comment.userId} />
     <SlackMention name={comment.userName} id={comment.userId} />
     {" — "}
     <a class="comment-permalink" href={`#${commentAnchor(comment.slackTs)}`} title="Link to this comment">

@@ -1900,6 +1900,7 @@ $slack-link-bg-hover: rgba(18, 100, 163, 0.2);
 // Profile pictures get their colour back with the name beside them, or with
 // the story or list they are in.
 .byline:hover .byline-avatar,
+.comment-meta:hover .byline-avatar,
 .acknowledgement-name:hover .byline-avatar,
 .credits-person:hover .byline-avatar,
 .front-block:hover .byline-avatar,

@@ -4,13 +4,26 @@ interface Props {
     id: string;
 }
 
-import { getSlackUserDisplayName } from "../lib/slack-users";
+import { getSlackUserDisplayName, peekSlackUserDisplayName } from "../lib/slack-users";
 
 const { name, id } = Astro.props;
 const suppliedName = name?.trim();
 let displayName: string | undefined = suppliedName;
 
-if (/^[UW][A-Z0-9]+$/.test(id)) {
+const isUser = /^[UW][A-Z0-9]+$/.test(id);
+const suppliedUsable = Boolean(
+    suppliedName && !/^[UW][A-Z0-9]+$/.test(suppliedName) && suppliedName.toLowerCase() !== "slack user",
+);
+// In comments, show what is known now and let the browser swap in the
+// looked-up name when it arrives.
+const deferred = isUser && Boolean(Astro.locals.deferSlackNames);
+let pending = false;
+
+if (deferred) {
+    const known = peekSlackUserDisplayName(id);
+    displayName = known ?? (suppliedUsable ? suppliedName : undefined);
+    pending = !known;
+} else if (isUser) {
     displayName = await getSlackUserDisplayName(id)
         ?? (suppliedName && !/^[UW][A-Z0-9]+$/.test(suppliedName) && suppliedName.toLowerCase() !== "slack user"
             ? suppliedName
@@ -25,7 +38,8 @@ if (!displayName || /^[UW][A-Z0-9]+$/.test(displayName)) {
 <a
   href={`https://hackclub.slack.com/team/${encodeURIComponent(id)}`}
   class="slack_user"
-  title={`@${displayName}`}
+  title={pending ? undefined : `@${displayName}`}
+  data-slack-pending={pending ? id : undefined}
   target="_blank"
   rel="noreferrer noopener"
 >@{displayName}</a>
