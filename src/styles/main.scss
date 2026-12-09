@@ -988,22 +988,16 @@ $front-max: 1328px;
   }
 }
 
-// The lead article's comment icon: just a larger icon in the card's bottom
-// corner, with no outline. It shares the pill's script, which fills in the
-// count for the label and shows it once the article has a comment. The
-// selector is as specific as .linked-card's rule that makes children
-// position: relative, and comes after it.
+// The lead article's comment pill: the same outlined pill as the cards', with
+// its count, only larger and set in the card's bottom corner. The selector is
+// as specific as .linked-card's rule that makes children position: relative,
+// and comes after it.
 .front-lead.linked-card > .comment-pill--lead {
   position: absolute;
   right: 14px;
   bottom: 12px;
-  padding: 0;
-  border: 0;
-  font-size: 1.6rem;
-
-  [data-comment-count] {
-    display: none;
-  }
+  font-size: 1.05rem;
+  padding: 0 0.7em;
 }
 
 // Dark mode inverts the page, so black here is the white icon and number on
