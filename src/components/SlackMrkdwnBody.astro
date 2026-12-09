@@ -19,6 +19,8 @@ const { text = "", blocks = parseSlackBlocks(text) } = Astro.props;
     <blockquote>
       {block.lines.map((line) => <p><SlackRichText text={line} /></p>)}
     </blockquote>
+  ) : block.type === "divider" ? (
+    <hr />
   ) : block.type === "code" ? (
     <pre><code>{decodeSlackEntities(block.text)}</code></pre>
   ) : block.type === "heading" ? (
