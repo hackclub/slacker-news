@@ -238,7 +238,9 @@ export async function GET(context) {
   const posts = await getPosts({
     includeRemote: process.env.CMS_IN_FEED === "1",
   });
-  const changelogs = await getChangelogEntries();
+  const changelogs = await getChangelogEntries({
+    includeRemote: process.env.CMS_IN_FEED === "1",
+  });
   const wants = getColumnSelection(context);
   const tokenAccess = await getTokenAccess(context);
   const [slackItems, markdownColumnItems] = await Promise.all([

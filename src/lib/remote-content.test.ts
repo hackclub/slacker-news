@@ -29,6 +29,13 @@ describe("parseRemotePosts", () => {
     expect(entry.data.author).toEqual(["A", "B"]);
   });
 
+  test("keeps a changelog and still drops an unknown section", () => {
+    const entries = parseRemotePosts(
+      feed(post({ id: "changelogs/hello" }), post({ id: "polls/hello" })),
+    );
+    expect(entries.map((entry) => entry.id)).toEqual(["changelogs/hello"]);
+  });
+
   test("drops bad entries one by one and keeps the rest", () => {
     const got = parseRemotePosts(
       feed(

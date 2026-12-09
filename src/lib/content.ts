@@ -70,7 +70,12 @@ export type LongChangelogEntry = ChangelogBase & {
     src: string;
     alt: string;
   };
-  entry: CollectionEntry<"changelogs">;
+  /** The post's text, for the front page's lead. */
+  body: string;
+  /** Set for a repository file; a changelog from the CMS has `html` instead. */
+  entry?: CollectionEntry<"changelogs">;
+  /** A changelog from the CMS arrives rendered. */
+  html?: string;
   responseTo?: PostReference[];
   followUpTo?: PostReference[];
 };
@@ -319,7 +324,7 @@ export async function getPosts({
   // there are none, and nothing changes.
   const remote = includeRemote
     ? selectRemote(
-        await getRemotePosts(),
+        (await getRemotePosts()).filter((entry) => !isChangelogId(entry.id)),
         files.map((entry) => entry.id),
       )
     : [];
@@ -413,7 +418,13 @@ export async function getPosts({
   return processedPosts;
 }
 
-export async function getChangelogEntries(): Promise<ChangelogEntry[]> {
+const CHANGELOG_PREFIX = "changelogs/";
+const isChangelogId = (id: string) => id.startsWith(CHANGELOG_PREFIX);
+
+/** `includeRemote: false` leaves out changelogs read from the CMS (see getPosts). */
+export async function getChangelogEntries({
+  includeRemote = true,
+}: { includeRemote?: boolean } = {}): Promise<ChangelogEntry[]> {
   const shortEntries: ShortChangelogEntry[] = changelogData.map((entry) => ({
     kind: "short",
     change: entry.change,
@@ -456,13 +467,56 @@ export async function getChangelogEntries(): Promise<ChangelogEntry[]> {
       paragraphs,
       readingTime: Math.max(1, Math.ceil(wordCount / 200)),
       leadingImage,
+      body: entry.body!,
       entry,
       responseTo: resolveSlugs(entry.data.responseTo),
       followUpTo: resolveSlugs(entry.data.followUpTo),
     };
   });
 
-  return [...shortEntries, ...longEntries].sort(
+  // A changelog from the CMS joins the ones in the repository. As with posts,
+  // one whose id is also a file is ignored unless CMS_OVERRIDE_FILES=1.
+  const remote = includeRemote
+    ? selectRemote(
+        (await getRemotePosts()).filter((entry) => isChangelogId(entry.id)),
+        longCollection.map((entry) => `${CHANGELOG_PREFIX}${entry.id}`),
+      )
+    : [];
+  const remoteEntries: LongChangelogEntry[] = remote.map((entry) => {
+    const slug = entry.id.slice(CHANGELOG_PREFIX.length);
+    const bodyBlocks = getBodyBlocks(entry.body);
+    const paragraphs = extractTextBlocks(entry.body);
+    const wordCount = paragraphs.reduce(
+      (sum, p) => sum + p.split(/\s+/).filter(Boolean).length,
+      0,
+    );
+    return {
+      kind: "long",
+      slug,
+      url: `/changelogs/${slug}/`,
+      title: entry.data.title,
+      date: entry.data.date.toISOString().slice(0, 10),
+      author: entry.data.author ?? [],
+      slackIds:
+        entry.authorSlackIds?.map((id) => id || undefined) ??
+        getAuthorSlackIds(entry.data.author),
+      excerpt: toExcerpt({ body: entry.body, data: entry.data }),
+      paragraphs,
+      readingTime: Math.max(1, Math.ceil(wordCount / 200)),
+      leadingImage: extractImageFromBlock(bodyBlocks[0] ?? ""),
+      body: entry.body,
+      html: entry.html,
+      responseTo: resolveSlugs(entry.data.responseTo),
+      followUpTo: resolveSlugs(entry.data.followUpTo),
+    };
+  });
+  const replaced = new Set(remoteEntries.map((entry) => entry.slug));
+
+  return [
+    ...shortEntries,
+    ...longEntries.filter((entry) => !replaced.has(entry.slug)),
+    ...remoteEntries,
+  ].sort(
     (a, b) =>
       new Date(`${b.date}T00:00:00Z`).getTime() -
       new Date(`${a.date}T00:00:00Z`).getTime(),
