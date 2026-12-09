@@ -15,6 +15,12 @@ type Options = {
   warn?: (message: string) => void;
 };
 
+/**
+ * Longer than the 60 s the public posts list is kept for (src/pages/api/public/
+ * posts.json.ts), so the build that follows a publish reads a list that has it.
+ */
+const DEFAULT_DELAY_MS = 75_000;
+
 export function siteRebuilder(options: Options = {}) {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const warn = options.warn ?? ((m: string) => console.warn(m));
@@ -39,7 +45,7 @@ export function siteRebuilder(options: Options = {}) {
     timer = setTimeout(() => {
       timer = undefined;
       void send(url);
-    }, options.delayMs ?? 20_000);
+    }, options.delayMs ?? DEFAULT_DELAY_MS);
     // Do not keep a process alive just for this.
     (timer as { unref?: () => void }).unref?.();
     return true;
