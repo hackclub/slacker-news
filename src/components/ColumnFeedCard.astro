@@ -1,6 +1,7 @@
 ---
 import SlackRichText from "./SlackRichText.astro";
 import Byline from "./Byline.astro";
+import CommentCount from "./CommentCount.astro";
 import type { ColumnFeedItem } from "../lib/column-feed";
 import { truncateWords, formatStoryDate } from "../lib/content";
 import {
@@ -54,6 +55,7 @@ const excerptClass = variant === "opinion" ? "opinion-excerpt" : "story-block-ex
       <p class={excerptClass} data-vt-excerpt={excerptTransitionName(href)}>{truncatedExcerpt}</p>
     )}
     <span class="reading-time" data-vt-reading-time={readingTimeTransitionName(href)}>{isSlack ? item.readingTime : item.post.readingTime} min read</span>
+    {!isSlack && <>{" "}<CommentCount articleKey={href} href={`${href}#comments`} server:defer /></>}
   </article>
 ) : (
   <a href={href} class:list={[cardClass]}>
