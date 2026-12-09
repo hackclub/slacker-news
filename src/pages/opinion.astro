@@ -4,12 +4,17 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 import { getSiteConfig } from "../lib/content";
 import ColumnFeedCard from "../components/ColumnFeedCard.astro";
 import { getColumnFeedItems } from "../lib/column-feed";
+import { cacheForSignedOutReaders } from "../lib/page-cache";
 
 export const prerender = false;
 
 
-const site = await getSiteConfig();
-const opinionItems = await getColumnFeedItems("opinion", Boolean(Astro.locals.user));
+cacheForSignedOutReaders(Astro.response, Astro.locals.user);
+
+const [site, opinionItems] = await Promise.all([
+  getSiteConfig(),
+  getColumnFeedItems("opinion", Boolean(Astro.locals.user)),
+]);
 ---
 
 <BaseLayout title="Opinion Archive" siteTitle={site.title} siteDescription={site.description}>

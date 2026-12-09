@@ -9,9 +9,11 @@ export const onRequest = defineMiddleware(async (context, next) => {
     return next();
   }
 
-  const session = await getAuth().api.getSession({
-    headers: context.request.headers,
-  });
+  // A reader with no cookies has no session, so skip the lookup (and setting
+  // the auth up at all) for them.
+  const session = context.request.headers.get("cookie")
+    ? await getAuth().api.getSession({ headers: context.request.headers })
+    : null;
 
   context.locals.user = session?.user ?? null;
   context.locals.session = session?.session ?? null;
