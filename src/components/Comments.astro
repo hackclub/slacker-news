@@ -39,10 +39,20 @@ if (user) {
 
 const result = user ? await getComments(articleKey, user.slackId) : undefined;
 
-// Each name is a lookup of its own. Starting them together makes the wait the
-// slowest one, not the sum, before the list below asks for them one by one.
+// Names are shown as the messages came with them, and swapped for the looked-up
+// ones by the script below as they arrive, so no lookup holds the comments up.
+// Start every lookup now, in parallel, so they are ready by then and for the
+// next reader: the commenters, the people they answered, and anyone mentioned.
+Astro.locals.deferSlackNames = true;
 if (result?.status === "ok") {
-  await Promise.all(result.comments.map((comment) => getSlackUserDisplayName(comment.userId)));
+  const ids = new Set<string>();
+  for (const comment of result.comments) {
+    ids.add(comment.userId);
+    for (const match of (comment.formattedText || comment.text).matchAll(/<@([UW][A-Z0-9]+)/g)) {
+      ids.add(match[1]);
+    }
+  }
+  for (const id of ids) void getSlackUserDisplayName(id);
 }
 const enabled = Boolean(import.meta.env.COMMENTS_CHANNEL_ID?.trim());
 const replyUrl =
@@ -103,6 +113,35 @@ const threads =
         </>
       ) : null}
     </section>
+  )
+}
+
+{
+  enabled && (
+    <script is:inline>
+      (function () {
+        var script = document.currentScript;
+        var section = script && script.previousElementSibling;
+        if (!section) return;
+        var pending = section.querySelectorAll("[data-slack-pending]");
+        if (!pending.length) return;
+        var ids = [];
+        pending.forEach(function (el) {
+          var id = el.getAttribute("data-slack-pending");
+          if (ids.indexOf(id) === -1) ids.push(id);
+        });
+        fetch("/api/slack-names.json?ids=" + encodeURIComponent(ids.sort().join(",")))
+          .then(function (response) { return response.ok ? response.json() : {}; })
+          .then(function (names) {
+            pending.forEach(function (el) {
+              var name = names[el.getAttribute("data-slack-pending")];
+              if (name) el.textContent = "@" + name;
+              el.removeAttribute("data-slack-pending");
+            });
+          })
+          .catch(function () {});
+      })();
+    </script>
   )
 }
 

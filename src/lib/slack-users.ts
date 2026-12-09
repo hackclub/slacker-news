@@ -1,5 +1,11 @@
 const userPromises = new Map<string, Promise<string | undefined>>();
 const cachetPromises = new Map<string, Promise<unknown>>();
+// What the lookups have already answered, for callers that must not wait.
+const resolvedNames = new Map<string, string>();
+const resolvedPayloads = new Map<string, unknown>();
+
+// Lookup services get a few seconds, so one slow answer cannot hold up a page.
+const LOOKUP_TIMEOUT_MS = 3000;
 
 // One Cachet lookup per user, shared by the name and the profile picture.
 // A failed lookup is forgotten so the next render tries again.
@@ -8,7 +14,10 @@ function cachetUser(id: string): Promise<unknown> {
   if (cached) return cached;
   const request = fetch(
     `https://cachet.hackclub.com/users/${encodeURIComponent(id)}`,
-    { headers: { Accept: "application/json" } },
+    {
+      headers: { Accept: "application/json" },
+      signal: AbortSignal.timeout(LOOKUP_TIMEOUT_MS),
+    },
   )
     .then((response) => (response.ok ? response.json() : undefined))
     .catch(() => undefined);
@@ -16,6 +25,8 @@ function cachetUser(id: string): Promise<unknown> {
   void request.then((payload) => {
     if (payload === undefined && cachetPromises.get(id) === request) {
       cachetPromises.delete(id);
+    } else if (payload !== undefined) {
+      resolvedPayloads.set(id, payload);
     }
   });
   return request;
@@ -104,6 +115,7 @@ export function getSlackUserDisplayName(
             `https://flaron.halceon.dev/${route}/${encodeURIComponent(id)}`,
             {
               headers: { Accept: "application/json" },
+              signal: AbortSignal.timeout(LOOKUP_TIMEOUT_MS),
             },
           );
           if (response.ok) {
@@ -119,9 +131,33 @@ export function getSlackUserDisplayName(
 
   userPromises.set(id, request);
   request.then((displayName) => {
-    if (!displayName && userPromises.get(id) === request) {
+    if (displayName) resolvedNames.set(id, displayName);
+    else if (userPromises.get(id) === request) {
       userPromises.delete(id);
     }
   });
   return request;
+}
+
+// The name, if a lookup has already found it; never waits. Starts the lookup
+// when there has been none, so a later call finds it.
+export function peekSlackUserDisplayName(id: string): string | undefined {
+  const name = resolvedNames.get(id);
+  if (!name) void getSlackUserDisplayName(id);
+  return name;
+}
+
+// The same for the profile picture, from the lookup the name shares.
+export function peekSlackUserAvatarUrl(id: string): string | undefined {
+  if (!/^[UW][A-Z0-9]+$/i.test(id)) return undefined;
+  const payload = resolvedPayloads.get(id) as { imageUrl?: unknown } | undefined;
+  if (!payload) {
+    void cachetUser(id);
+    return undefined;
+  }
+  const imageUrl = payload.imageUrl;
+  if (typeof imageUrl !== "string" || !imageUrl.startsWith("https://")) {
+    return undefined;
+  }
+  return imageUrl.replace(/_(\d+|original)\.(png|jpe?g|gif|webp)$/i, "_72.$2");
 }

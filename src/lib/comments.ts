@@ -94,10 +94,46 @@ export type CommentsResult =
       viewer?: CommentUsage;
     };
 
-// Comments are read fresh on every request. Unlike the Slack columns they are
-// not cached, because a cached list could keep showing a comment that has
-// since been deleted.
-export async function getComments(
+// Comments are read from Indigest, and kept for only a few seconds. A longer
+// copy could keep showing a comment that has since been deleted; this one
+// still lets readers who arrive together, or a reader who reloads, skip the
+// wait. Only a good answer is kept, and requests made at the same moment
+// share one. A copy is per article and, when limits are on, per reader, as
+// the answer then holds that reader's usage.
+const COMMENTS_MEMO_MS = 10_000;
+const commentsMemo = new Map<
+  string,
+  { at: number; result: Promise<CommentsResult> }
+>();
+
+export function getComments(
+  articleKey: string,
+  viewerSlackId?: string | null,
+): Promise<CommentsResult> {
+  const key = `${articleKey}\n${
+    commentLimitsEnabled() ? (viewerSlackId ?? "") : ""
+  }`;
+  const now = Date.now();
+  const kept = commentsMemo.get(key);
+  if (kept && now - kept.at < COMMENTS_MEMO_MS) return kept.result;
+
+  const result = loadComments(articleKey, viewerSlackId);
+  commentsMemo.set(key, { at: now, result });
+  void result.then((answer) => {
+    if (answer.status !== "ok" && commentsMemo.get(key)?.result === result) {
+      commentsMemo.delete(key);
+    }
+  });
+  // A page that is never asked for again must not keep its entry forever.
+  if (commentsMemo.size > 500) {
+    for (const [oldKey, entry] of commentsMemo) {
+      if (now - entry.at >= COMMENTS_MEMO_MS) commentsMemo.delete(oldKey);
+    }
+  }
+  return result;
+}
+
+async function loadComments(
   articleKey: string,
   viewerSlackId?: string | null,
 ): Promise<CommentsResult> {

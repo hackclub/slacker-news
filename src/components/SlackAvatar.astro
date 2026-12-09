@@ -4,13 +4,18 @@
 // picture fails it retries once through our cached route, then removes
 // itself rather than show a broken icon.
 import { avatarSrc, avatarUrl } from "../lib/avatars";
+import { peekSlackUserAvatarUrl } from "../lib/slack-users";
 
 interface Props {
   id: string;
 }
 
 const { id } = Astro.props;
-const src = await avatarSrc(id);
+// In comments the picture must not hold the page up: use the one a lookup has
+// already found, else our cached route, which the browser loads on its own.
+const src = Astro.locals.deferSlackNames
+  ? (peekSlackUserAvatarUrl(id) ?? avatarUrl(id))
+  : await avatarSrc(id);
 const fallback = avatarUrl(id);
 ---
 
