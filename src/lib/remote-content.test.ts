@@ -77,6 +77,14 @@ describe("cleanHtml", () => {
       cleanHtml('<iframe src="https://www.youtube.com/embed/abc"></iframe>'),
     ).toContain("<iframe");
     expect(
+      cleanHtml('<iframe src="https://www.youtube.com/watch?v=abc"></iframe>'),
+    ).not.toContain("<iframe");
+    expect(
+      cleanHtml(
+        '<iframe src="https://www.youtube.com.evil.test/embed/a"></iframe>',
+      ),
+    ).not.toContain("<iframe");
+    expect(
       cleanHtml('<iframe src="https://evil.test/"></iframe>'),
     ).not.toContain("iframe");
     expect(cleanHtml('<a href="javascript:alert(1)">x</a>')).not.toContain(
