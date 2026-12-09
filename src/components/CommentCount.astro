@@ -1,5 +1,5 @@
 ---
-import { getComments, LOGGED_IN_COOKIE } from "../lib/comments";
+import { getComments } from "../lib/comments";
 
 // A small count of an article's comments, for readers who are not logged in
 // too. Only the number is public, never the comments, and it is the same for
@@ -10,14 +10,9 @@ interface Props {
   articleKey: string;
   // Where the pill links. Defaults to the comments on the current page.
   href?: string;
-  // Set where the pill should send readers who are not signed in to log in
-  // first, then back to `href`. The count is the same for every reader, so
-  // who is signed in is only known in the browser, from the sn_in cookie.
-  loginFirst?: boolean;
 }
 
-const { articleKey, href = "#comments", loginFirst = false } = Astro.props;
-const loginHref = `/auth/login?returnTo=${encodeURIComponent(href)}`;
+const { articleKey, href = "#comments" } = Astro.props;
 
 // No viewer and no cookies: a response that sets a cookie would not be cached.
 Astro.response.headers.set("Cache-Control", "public, s-maxage=300, stale-while-revalidate=86400");
@@ -31,7 +26,6 @@ const count = result.status === "ok" && result.card ? result.comments.length : 0
     <a
       class="comment-pill"
       href={href}
-      data-login-href={loginFirst ? loginHref : undefined}
       aria-label={`${count.toLocaleString("en-US")} ${count === 1 ? "comment" : "comments"}`}
     >
       <svg viewBox="0 0 16 16" width="1em" height="1em" fill="currentColor" aria-hidden="true">
@@ -41,48 +35,3 @@ const count = result.status === "ok" && result.card ? result.comments.length : 0
     </a>
   )
 }
-
-{
-  loginFirst && (
-    <script is:inline define:vars={{ cookie: LOGGED_IN_COOKIE }}>
-      (function () {
-        if (window.__commentPillLogin) return;
-        window.__commentPillLogin = true;
-        document.addEventListener("click", function (event) {
-          var pill = event.target.closest && event.target.closest("a[data-login-href]");
-          if (!pill) return;
-          if (document.cookie.split("; ").indexOf(cookie + "=1") !== -1) return;
-          event.preventDefault();
-          window.location.href = pill.getAttribute("data-login-href");
-        });
-      })();
-    </script>
-  )
-}
-
-<style>
-  /* A light grey outline with no fill. The page is inverted wholesale in dark
-     mode, so the same grey reads as a dark grey outline there and no
-     dark-mode override is needed. */
-  .comment-pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.3em;
-    padding: 0 0.6em;
-    border: 1px solid #ccc;
-    border-radius: 999px;
-    background: none;
-    color: #888;
-    font-family: Georgia, serif;
-    font-size: 0.72rem;
-    line-height: 1.6;
-    text-decoration: none;
-    white-space: nowrap;
-    vertical-align: middle;
-  }
-
-  .comment-pill:hover {
-    border-color: #999;
-    color: #555;
-  }
-</style>

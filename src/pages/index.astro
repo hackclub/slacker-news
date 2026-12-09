@@ -278,6 +278,42 @@ function getSlackHomepageLimit(column: { homepageLimit?: number; homepageFetchLi
   </div>
 
   <script>
+    // Same name as LOGGED_IN_COOKIE in src/lib/comments.ts, which is server code.
+    const LOGGED_IN_COOKIE = "sn_in";
+
+    // One request for every card's comment count, instead of one per card.
+    // Pills stay hidden until their article has a comment. Signed-out readers
+    // who click one are sent to log in first; who is signed in is only known
+    // here, from the marker cookie, because the counts are cached for all.
+    function loadCommentCounts() {
+      const pills = Array.from(document.querySelectorAll<HTMLAnchorElement>("a.comment-pill[data-comment-key]"));
+      if (pills.length === 0) return;
+      const keys = pills.map((pill) => pill.dataset.commentKey!).sort();
+      fetch(`/api/comment-counts.json?keys=${encodeURIComponent(keys.join(","))}`)
+        .then((response) => (response.ok ? response.json() : {}))
+        .then((counts: Record<string, number>) => {
+          for (const pill of pills) {
+            const count = counts[pill.dataset.commentKey!] ?? 0;
+            if (count <= 0) continue;
+            pill.querySelector("[data-comment-count]")!.textContent = count.toLocaleString("en-US");
+            pill.setAttribute("aria-label", `${count} ${count === 1 ? "comment" : "comments"}`);
+            pill.hidden = false;
+          }
+        })
+        .catch(() => {});
+    }
+
+    document.addEventListener("click", (event) => {
+      const pill = (event.target as Element | null)?.closest?.<HTMLAnchorElement>("a.comment-pill[data-login-href]");
+      if (!pill) return;
+      if (document.cookie.split("; ").includes(`${LOGGED_IN_COOKIE}=1`)) return;
+      event.preventDefault();
+      window.location.href = pill.dataset.loginHref!;
+    });
+
+    document.addEventListener("astro:page-load", loadCommentCounts);
+  </script>
+  <script>
     // Fit the lead excerpt beside the opinion rail: drop whole trailing
     // blocks until it fits, then trim the last paragraph or list item to the
     // sentences that fit, keeping its formatting. Where the excerpt isn't

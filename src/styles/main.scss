@@ -960,6 +960,48 @@ $front-max: 1328px;
   }
 }
 
+.comment-pill {
+  // A light grey outline with no fill. The page is inverted wholesale in dark
+  // mode, so the same grey reads as a dark grey outline there.
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+  padding: 0 0.6em;
+  border: 1px solid #ccc;
+  border-radius: 999px;
+  background: none;
+  color: #888;
+  font-family: Georgia, serif;
+  font-size: 0.72rem;
+  line-height: 1.6;
+  text-decoration: none;
+  white-space: nowrap;
+  vertical-align: middle;
+
+  &[hidden] {
+    display: none;
+  }
+
+  &:hover {
+    border-color: #999;
+    color: #555;
+  }
+}
+
+// Dark mode inverts the page, so black here is the white icon and number on
+// screen, inside the dark grey outline.
+html.dark-mode .comment-pill,
+html.dark-mode .comment-pill:hover {
+  color: #000;
+}
+
+@media (prefers-color-scheme: dark) {
+  html:not(.light-mode):not(.dark-mode) .comment-pill,
+  html:not(.light-mode):not(.dark-mode) .comment-pill:hover {
+    color: #000;
+  }
+}
+
 .card-meta-row {
   display: flex;
   align-items: center;
