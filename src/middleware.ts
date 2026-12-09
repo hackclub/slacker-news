@@ -11,6 +11,23 @@ import { LOGGED_IN_COOKIE } from "./lib/comments";
 const SLACK_INTERACTIONS = "/api/slack/interactions";
 
 /**
+ * Behind a proxy that ends TLS (Orchard), the server sees http://host while
+ * the browser sends `Origin: https://host`, so `url.origin` never matches and
+ * every form-like request fails: deleting a post (a DELETE with no body) and
+ * uploading a picture. The origin the browser used is the proxy's forwarded
+ * scheme and the Host header. A page on another site cannot make a browser send
+ * this site's Origin, so accepting it is as safe as the exact match.
+ */
+function sameSite({ request, url }: APIContext): boolean {
+  const origin = request.headers.get("origin");
+  if (!origin) return false;
+  if (origin === url.origin) return true;
+  const host = request.headers.get("host");
+  const proto = request.headers.get("x-forwarded-proto")?.split(",")[0].trim();
+  return Boolean(host && proto && origin === `${proto}://${host}`);
+}
+
+/**
  * Astro's own check, which this takes over so that one route can be left out:
  * a form posted from another site is refused.
  */
@@ -18,7 +35,7 @@ function crossSiteForm(context: APIContext): Response | undefined {
   const { request, url } = context;
   if (["GET", "HEAD", "OPTIONS"].includes(request.method)) return;
   if (url.pathname === SLACK_INTERACTIONS) return;
-  if (request.headers.get("origin") === url.origin) return;
+  if (sameSite(context)) return;
   const type = request.headers.get("content-type");
   const form =
     !type ||
