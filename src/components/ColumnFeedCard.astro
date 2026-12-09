@@ -1,7 +1,6 @@
 ---
 import SlackRichText from "./SlackRichText.astro";
 import Byline from "./Byline.astro";
-import CommentCount from "./CommentCount.astro";
 import type { ColumnFeedItem } from "../lib/column-feed";
 import { truncateWords, formatStoryDate } from "../lib/content";
 import {
@@ -56,7 +55,22 @@ const excerptClass = variant === "opinion" ? "opinion-excerpt" : "story-block-ex
     )}
     <div class="card-meta-row">
       <span class="reading-time" data-vt-reading-time={readingTimeTransitionName(href)}>{isSlack ? item.readingTime : item.post.readingTime} min read</span>
-      {!isSlack && <CommentCount articleKey={href} href={`${href}#comments`} loginFirst server:defer />}
+      {!isSlack && (
+        // Filled in by one batched request from the homepage script, which
+        // also sends readers who are not signed in to log in first.
+        <a
+          class="comment-pill"
+          href={`${href}#comments`}
+          data-comment-key={href}
+          data-login-href={`/auth/login?returnTo=${encodeURIComponent(`${href}#comments`)}`}
+          hidden
+        >
+          <svg viewBox="0 0 16 16" width="1em" height="1em" fill="currentColor" aria-hidden="true">
+            <path d="M3 2h10a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H8.5L5 14.5V12H3a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z" />
+          </svg>
+          <span data-comment-count />
+        </a>
+      )}
     </div>
   </article>
 ) : (
