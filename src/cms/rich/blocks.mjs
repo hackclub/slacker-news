@@ -68,9 +68,9 @@ export const COMPONENT_BLOCKS = [
   {
     type: "snSlackMention",
     tag: "SlackMention",
-    // Mentions are typed into the sentence with @ now; this stays so articles
-    // that already hold the block are still drawn.
-    hidden: true,
+    // Also typed into a sentence with @ (newsroom/mentions.ts); this block is
+    // for a mention on its own line, and searches Slack as the ID is typed
+    // (newsroom/slack-picker.ts).
     label: "Slack user",
     description: "A mention of someone on Slack",
     category: "Slack",
@@ -84,7 +84,6 @@ export const COMPONENT_BLOCKS = [
   {
     type: "snSlackChannel",
     tag: "SlackChannel",
-    hidden: true,
     label: "Slack channel",
     description: "A link to a Slack channel",
     category: "Slack",

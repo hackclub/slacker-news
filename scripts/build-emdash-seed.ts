@@ -121,6 +121,7 @@ for (const category of POST_CATEGORIES) {
         excerpt: frontmatter.excerpt,
         response_to: joined(frontmatter.responseTo),
         follow_up_to: joined(frontmatter.followUpTo),
+        series: frontmatter.series,
         legacy_id: frontmatter.id,
         body_format: "mdx",
         body,
@@ -326,6 +327,15 @@ const seed = {
         excerpt,
         ...references,
         {
+          slug: "series",
+          label: "Series",
+          type: "string",
+          options: {
+            helpText:
+              "The name of the series this article is part of, spelled the same in every part, such as Shops are crabs. The articles of a series are listed together in a panel, oldest first. Leave empty for a single article.",
+          },
+        },
+        {
           slug: "members_only",
           label: "Members only",
           type: "boolean",
@@ -334,6 +344,16 @@ const seed = {
           options: {
             helpText:
               "Readers must sign in with Hack Club to read this. It is left out of the front page, archives, search and RSS for everyone else.",
+          },
+        },
+        {
+          slug: "newsletter",
+          label: "Email to subscribers",
+          type: "boolean",
+          defaultValue: true,
+          options: {
+            helpText:
+              "When it is published, email it to the newsletter of its category, if that category has one. Members-only articles are never emailed.",
           },
         },
         // The `id` the MDX files gave some posts. Kept, never edited.

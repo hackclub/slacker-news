@@ -36,12 +36,15 @@ function escapeText(text: string): string {
 }
 
 /**
- * Inline components typed as text: `:name:` is a Slack emoji and `$$x^2$$` a
- * formula, as in Slack and in the MDX files. The colons must stand apart from
- * other words and colons, so a time like 10:30:00 stays text.
+ * Inline components typed as text: `:name:` is a Slack emoji, `$$x^2$$` a
+ * formula and `[^name]` a footnote mark, as in Slack and in the MDX files. The
+ * colons must stand apart from other words and colons, so a time like
+ * 10:30:00 stays text. A footnote's text is a paragraph of its own that begins
+ * `[^name]:`; markdown draws the list at the foot of the article, with a link
+ * back to each mark.
  */
 const INLINE_COMPONENT =
-  /\$\$([^$\n]+?)\$\$|(?<![\w:]):([a-z0-9][a-z0-9_+'-]*):(?![\w:])/g;
+  /\$\$([^$\n]+?)\$\$|\[\^([\w-]+)\]|(?<![\w:]):([a-z0-9][a-z0-9_+'-]*):(?![\w:])/g;
 
 /** Text, escaped, with its emoji and formulas turned into components. */
 function textToMdx(text: string): string {
@@ -49,10 +52,13 @@ function textToMdx(text: string): string {
   let last = 0;
   for (const match of text.matchAll(INLINE_COMPONENT)) {
     out += escapeText(text.slice(last, match.index));
-    out +=
-      match[1] !== undefined
-        ? `<M ${attribute("d", match[1].trim())} />`
-        : `<Emoji ${attribute("name", match[2])} />`;
+    if (match[1] !== undefined) {
+      out += `<M ${attribute("d", match[1].trim())} />`;
+    } else if (match[2] !== undefined) {
+      out += `[^${match[2]}]`;
+    } else {
+      out += `<Emoji ${attribute("name", match[3])} />`;
+    }
     last = match.index + match[0].length;
   }
   return out + escapeText(text.slice(last));
