@@ -12,7 +12,9 @@ import pg from "pg";
 
 const [file] = process.argv.slice(2);
 if (!file || !process.env.DATABASE_URL) {
-  console.error("usage: DATABASE_URL=... node emdash-sqlite-to-postgres.mjs <emdash.db>");
+  console.error(
+    "usage: DATABASE_URL=... node emdash-sqlite-to-postgres.mjs <emdash.db>",
+  );
   process.exit(1);
 }
 const skipped = (name) =>
@@ -79,7 +81,13 @@ function convert(value, type) {
 
 await client.query("begin");
 try {
-  await client.query(`truncate ${ordered.map(q).join(", ")} restart identity cascade`);
+  // EmDash's own triggers (media-usage capture) refuse writes made outside the
+  // app, so they are switched off while the rows go in and back on after.
+  for (const t of ordered)
+    await client.query(`alter table ${q(t)} disable trigger user`);
+  await client.query(
+    `truncate ${ordered.map(q).join(", ")} restart identity cascade`,
+  );
   for (const t of ordered) {
     const cols = [...pgTables.get(t).keys()];
     const liteCols = new Set(
@@ -89,7 +97,9 @@ try {
         .map((c) => c.name),
     );
     const shared = cols.filter((c) => liteCols.has(c));
-    const rows = lite.prepare(`select ${shared.map(q).join(", ")} from ${q(t)}`).all();
+    const rows = lite
+      .prepare(`select ${shared.map(q).join(", ")} from ${q(t)}`)
+      .all();
     const notCopied = [...liteCols].filter((c) => !pgTables.get(t).has(c));
     if (rows.length > 0) {
       const insert = `insert into ${q(t)} (${shared.map(q).join(", ")}) values (${shared
@@ -102,8 +112,12 @@ try {
         );
       }
     }
-    console.log(`${t}: ${rows.length}${notCopied.length ? ` (not copied: ${notCopied.join(", ")})` : ""}`);
+    console.log(
+      `${t}: ${rows.length}${notCopied.length ? ` (not copied: ${notCopied.join(", ")})` : ""}`,
+    );
   }
+  for (const t of ordered)
+    await client.query(`alter table ${q(t)} enable trigger user`);
   await client.query("commit");
   console.log("committed");
 } catch (error) {
@@ -111,6 +125,7 @@ try {
   console.error("rolled back:", error.message);
   process.exitCode = 1;
 }
-if (onlyLite.length > 0) console.log("only in SQLite, not copied:", onlyLite.join(", "));
+if (onlyLite.length > 0)
+  console.log("only in SQLite, not copied:", onlyLite.join(", "));
 await client.end();
 lite.close();
