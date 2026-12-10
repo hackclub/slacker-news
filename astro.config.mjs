@@ -196,11 +196,17 @@ async function emdashIntegrations() {
   return [
     react(),
     emdash({
-      // With DATABASE_URL set the CMS uses Postgres, which lets two servers
-      // run at once (a rolling deploy). Without it, a SQLite file on the volume.
-      database: process.env.DATABASE_URL
-        ? postgres({ connectionString: process.env.DATABASE_URL })
-        : sqlite({ url: `file:${dataDir}/emdash.db` }),
+      // Postgres lets two servers run at once (a rolling deploy). It is chosen
+      // when the site is built: EMDASH_DB=postgres (Dockerfile.emdash-postgres)
+      // reads the connection from the PG* environment variables at start-up, so
+      // one image works for any database; a DATABASE_URL at build time (local
+      // development) is used as it is. Otherwise, a SQLite file on the volume.
+      database:
+        process.env.EMDASH_DB === "postgres"
+          ? postgres({})
+          : process.env.DATABASE_URL
+            ? postgres({ connectionString: process.env.DATABASE_URL })
+            : sqlite({ url: `file:${dataDir}/emdash.db` }),
       // Uploads (article images, profile pictures) go to an S3-compatible
       // bucket, Cloudflare R2 in production, when S3_ENDPOINT is set when the
       // server starts, and to the local volume otherwise. See src/cms/storage.ts.
