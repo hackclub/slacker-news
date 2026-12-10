@@ -1523,6 +1523,34 @@ async function shared(ctx: Ctx) {
   return { blocks };
 }
 
+/** The credits last seen for each published article, to tell when they change. */
+const seenCredits = new Map<string, string>();
+
+/**
+ * Whether a published article's credited people changed since this process
+ * last saw it. The first sighting after a restart only records them, so a
+ * byline changed as the very first save after a restart does not rebuild.
+ */
+function creditsChanged(content: Record<string, unknown>): boolean {
+  if (content.status !== "published" || typeof content.id !== "string")
+    return false;
+  const credits = Array.isArray(content.bylines) ? content.bylines : [];
+  const signature = JSON.stringify([
+    content.authorId ?? null,
+    credits.map((credit) => {
+      const { byline, bylineId, roleLabel } = (credit ?? {}) as {
+        byline?: { id?: unknown };
+        bylineId?: unknown;
+        roleLabel?: unknown;
+      };
+      return [byline?.id ?? bylineId ?? null, roleLabel ?? null];
+    }),
+  ]);
+  const before = seenCredits.get(content.id);
+  seenCredits.set(content.id, signature);
+  return before !== undefined && before !== signature;
+}
+
 /** Blocks a submitter may not put in an article: they put raw HTML on the site. */
 const UNSAFE_BLOCKS = new Set(["snRawHtml", "htmlBlock", "html"]);
 
@@ -2376,13 +2404,15 @@ export function createPlugin() {
       },
       "content:afterSave": {
         handler: async (event, ctx) => {
-          // A byline or other live field changed on a published article: its
-          // page was built at deploy time, so it needs a new build to show it.
-          // Debounced, so a run of saves is one request.
+          // A byline set on a published article goes live at once, but its
+          // page was built at deploy time. Ask for a rebuild when the credits
+          // change. Text edits do not: they wait for "Publish changes", which
+          // asks. Autosaves also reach this hook, so it must not rebuild on
+          // every save.
           if (
             (event.collection === "posts" ||
               event.collection === "changelogs") &&
-            (event.content as { status?: unknown }).status === "published"
+            creditsChanged(event.content)
           )
             requestSiteRebuild();
           await announceDraft(ctx, event);
