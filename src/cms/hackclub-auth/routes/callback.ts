@@ -9,6 +9,7 @@ import {
 import { createKyselyAdapter } from "@emdash-cms/auth/adapters/kysely";
 import { finalizeSetup, OptionsRepository } from "emdash/api/route-utils";
 import { sql, type Kysely } from "kysely";
+import { nowText } from "../../sql-dialect";
 import { fetchUser, PENDING_KEY, type PendingSignIn } from "../oidc";
 
 export const prerender = false;
@@ -44,7 +45,7 @@ async function rememberSlackId(
     insert into _plugin_storage (plugin_id, collection, id, data)
     values ('newsroom', 'slackIds', ${userId}, ${data})
     on conflict (plugin_id, collection, id)
-    do update set data = excluded.data, updated_at = datetime('now')
+    do update set data = excluded.data, updated_at = ${nowText()}
   `.execute(db);
 }
 

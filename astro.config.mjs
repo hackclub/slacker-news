@@ -187,7 +187,7 @@ const contentSource = (name) =>
   );
 
 async function emdashIntegrations() {
-  const [{ default: react }, { default: emdash }, { sqlite }] =
+  const [{ default: react }, { default: emdash }, { sqlite, postgres }] =
     await Promise.all([
       import("@astrojs/react"),
       import("emdash/astro"),
@@ -199,7 +199,17 @@ async function emdashIntegrations() {
   return [
     react(),
     emdash({
-      database: sqlite({ url: `file:${dataDir}/emdash.db` }),
+      // Postgres lets two servers run at once (a rolling deploy). It is chosen
+      // when the site is built: EMDASH_DB=postgres (Dockerfile.emdash-postgres)
+      // reads the connection from the PG* environment variables at start-up, so
+      // one image works for any database; a DATABASE_URL at build time (local
+      // development) is used as it is. Otherwise, a SQLite file on the volume.
+      database:
+        process.env.EMDASH_DB === "postgres"
+          ? postgres({})
+          : process.env.DATABASE_URL
+            ? postgres({ connectionString: process.env.DATABASE_URL })
+            : sqlite({ url: `file:${dataDir}/emdash.db` }),
       // Uploads (article images, profile pictures) go to an S3-compatible
       // bucket, Cloudflare R2 in production, when S3_ENDPOINT is set when the
       // server starts, and to the local volume otherwise. See src/cms/storage.ts.
@@ -249,6 +259,21 @@ export default defineConfig({
   // out the one route Slack posts to (/api/slack/interactions).
   security: { checkOrigin: false },
   adapter: process.env.VERCEL ? vercel() : node({ mode: "standalone" }),
+  // The Node adapter keeps sessions in files on the server, so with two servers
+  // a sign-in made on one is unknown to the other and the login loops. On
+  // Postgres, keep them in the database, where every server can see them.
+  ...(process.env.EMDASH_DB === "postgres" && !process.env.VERCEL
+    ? {
+        session: {
+          driver: {
+            entrypoint: fileURLToPath(
+              new URL("./src/cms/session-driver.ts", import.meta.url),
+            ),
+            config: {},
+          },
+        },
+      }
+    : {}),
   server: { port: 4000 },
   markdown: {
     remarkPlugins: [[remarkMath, { singleDollarTextMath: false }]],

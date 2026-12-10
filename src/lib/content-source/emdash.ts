@@ -6,6 +6,7 @@ import {
 } from "emdash";
 import { getDb } from "emdash/runtime";
 import { sql } from "kysely";
+import { jsonField } from "../../cms/sql-dialect";
 import { allVotes } from "../../cms/newsroom/poll-votes";
 import { pollOptions } from "../../cms/newsroom/slack";
 import { portableTextToMdx } from "../../cms/rich/to-mdx";
@@ -230,7 +231,7 @@ export async function loadPeople(): Promise<Person[] | undefined> {
       left join _emdash_byline_fields rf on rf.slug = 'roles'
       left join _emdash_byline_field_values r
         on r.byline_id = b.id and r.field_id = rf.id
-     order by b.display_name collate nocase
+     order by lower(b.display_name)
   `.execute(await getDb());
   if (rows.length === 0) return undefined;
   // A byline field's value is stored as JSON.
@@ -284,10 +285,10 @@ export async function loadPolls(): Promise<PollData[]> {
       ts: string | null;
       slug: string | null;
     }>`
-      select json_extract(data, '$.id') as id,
-             json_extract(data, '$.channel') as channel,
-             json_extract(data, '$.ts') as ts,
-             json_extract(data, '$.slug') as slug
+      select ${jsonField("data", "id")} as id,
+             ${jsonField("data", "channel")} as channel,
+             ${jsonField("data", "ts")} as ts,
+             ${jsonField("data", "slug")} as slug
         from _plugin_storage
        where plugin_id = 'newsroom' and collection = 'polls'
     `

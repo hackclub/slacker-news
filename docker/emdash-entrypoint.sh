@@ -13,6 +13,21 @@ fi
 
 EMDASH="node node_modules/emdash/dist/cli/index.mjs"
 
+if [ -n "${DATABASE_URL:-}" ]; then
+  # Postgres: migrations, then the content model (and the seed, on an empty
+  # database). The SQLite repairs below are not run: a Postgres database is
+  # made by moving a SQLite one across, which has had them already.
+  echo "Using Postgres"
+  # The server reads its connection from the PG* variables (see astro.config.mjs).
+  eval "$(node -e '
+    const u = new URL(process.env.DATABASE_URL);
+    const q = (s) => "\x27" + s.replace(/\x27/g, "\x27\\\x27\x27") + "\x27";
+    console.log(`export PGHOST=${q(u.hostname)} PGPORT=${q(u.port || "5432")} PGUSER=${q(decodeURIComponent(u.username))} PGPASSWORD=${q(decodeURIComponent(u.password))} PGDATABASE=${q(u.pathname.slice(1))}`);
+  ')"
+  node scripts/emdash-postgres.mjs seed/seed.json seed/model.json
+  exec "$@"
+fi
+
 if [ ! -f "$DB" ]; then
   # A new volume gets the content model and the articles migrated from the
   # MDX files.
