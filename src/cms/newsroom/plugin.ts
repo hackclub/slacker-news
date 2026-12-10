@@ -2495,6 +2495,15 @@ export function createPlugin() {
       },
       "content:afterSave": {
         handler: async (event, ctx) => {
+          // A byline or other live field changed on a published article: its
+          // page was built at deploy time, so it needs a new build to show it.
+          // Debounced, so a run of saves is one request.
+          if (
+            (event.collection === "posts" ||
+              event.collection === "changelogs") &&
+            (event.content as { status?: unknown }).status === "published"
+          )
+            requestSiteRebuild();
           await announceDraft(ctx, event);
           const { collections } = await rules(ctx);
           if (!collections.includes(event.collection)) return;
