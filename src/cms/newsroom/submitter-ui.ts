@@ -55,7 +55,7 @@ async function start() {
   const mine = await role();
   if (mine === undefined || mine >= EDITOR) return;
   const style = document.createElement("style");
-  style.textContent = `${HIDDEN_LINKS.join(", ")}, [data-newsroom-slot="body_format"], [data-newsroom-slot="members_only"] { display: none !important; }`;
+  style.textContent = `${HIDDEN_LINKS.join(", ")}, [data-newsroom-slot="body_format"], [data-newsroom-slot="members_only"], [data-co-editing-field="newsletter"], div#field-newsletter, div:has(> #field-newsletter) { display: none !important; }`;
   document.head.appendChild(style);
   tidy();
   new MutationObserver(tidy).observe(document.body, {
