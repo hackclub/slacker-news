@@ -184,7 +184,7 @@ const contentSource = (name) =>
   );
 
 async function emdashIntegrations() {
-  const [{ default: react }, { default: emdash }, { sqlite }] =
+  const [{ default: react }, { default: emdash }, { sqlite, postgres }] =
     await Promise.all([
       import("@astrojs/react"),
       import("emdash/astro"),
@@ -196,7 +196,11 @@ async function emdashIntegrations() {
   return [
     react(),
     emdash({
-      database: sqlite({ url: `file:${dataDir}/emdash.db` }),
+      // With DATABASE_URL set the CMS uses Postgres, which lets two servers
+      // run at once (a rolling deploy). Without it, a SQLite file on the volume.
+      database: process.env.DATABASE_URL
+        ? postgres({ connectionString: process.env.DATABASE_URL })
+        : sqlite({ url: `file:${dataDir}/emdash.db` }),
       // Uploads (article images, profile pictures) go to an S3-compatible
       // bucket, Cloudflare R2 in production, when S3_ENDPOINT is set when the
       // server starts, and to the local volume otherwise. See src/cms/storage.ts.

@@ -13,6 +13,15 @@ fi
 
 EMDASH="node node_modules/emdash/dist/cli/index.mjs"
 
+if [ -n "${DATABASE_URL:-}" ]; then
+  # Postgres: migrations, then the content model (and the seed, on an empty
+  # database). The SQLite repairs below are not run: a Postgres database is
+  # made by moving a SQLite one across, which has had them already.
+  echo "Using Postgres"
+  node scripts/emdash-postgres.mjs seed/seed.json seed/model.json
+  exec "$@"
+fi
+
 if [ ! -f "$DB" ]; then
   # A new volume gets the content model and the articles migrated from the
   # MDX files.
