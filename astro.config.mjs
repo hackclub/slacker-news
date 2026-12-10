@@ -259,6 +259,21 @@ export default defineConfig({
   // out the one route Slack posts to (/api/slack/interactions).
   security: { checkOrigin: false },
   adapter: process.env.VERCEL ? vercel() : node({ mode: "standalone" }),
+  // The Node adapter keeps sessions in files on the server, so with two servers
+  // a sign-in made on one is unknown to the other and the login loops. On
+  // Postgres, keep them in the database, where every server can see them.
+  ...(process.env.EMDASH_DB === "postgres" && !process.env.VERCEL
+    ? {
+        session: {
+          driver: {
+            entrypoint: fileURLToPath(
+              new URL("./src/cms/session-driver.ts", import.meta.url),
+            ),
+            config: {},
+          },
+        },
+      }
+    : {}),
   server: { port: 4000 },
   markdown: {
     remarkPlugins: [[remarkMath, { singleDollarTextMath: false }]],
