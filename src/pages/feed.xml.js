@@ -1,7 +1,7 @@
 import rss from "@astrojs/rss";
 import { timingSafeEqual } from "node:crypto";
 import { getChangelogEntries, getPosts, getSiteConfig } from "../lib/content";
-import { legacyRedirects } from "../data/legacy-redirects.mjs";
+import { legacyRedirects, movedStories } from "../data/legacy-redirects.mjs";
 import {
   getMarkdownColumnArticles,
   getSlackArticle,
@@ -50,7 +50,7 @@ async function getTokenAccess(context) {
 // The feed carries its defaults (every article category), adjusted by
 // ?exclude= and ?include=, as built on /rss/. Slack columns marked rss are
 // opt-in through ?include=.
-// Ids are article categories (news, opinion, essays, changelogs) and
+// Ids are article categories (news, opinion, essays, reports, changelogs) and
 // slack-<column>. Articles from integrations with markdown columns are filed
 // under their category, and protected ones also need the opt-in "protected"
 // id and a token that can read them. Links only name departures from the
@@ -256,13 +256,27 @@ export async function GET(context) {
 
   await trackFeedView(context);
 
+  // The reports were changelogs, so a feed keeps getting them the way it did:
+  // one that leaves out the changelogs leaves them out, and one made of only
+  // the changelogs still has them. Naming "reports" overrides that.
+  const includeIds = listParam(context, "include");
+  const wantsReports = isFlagSet(context, "includeOnly")
+    ? includeIds.has("reports") || includeIds.has("changelogs")
+    : wants("reports", true) &&
+      (includeIds.has("reports") || wants("changelogs", true));
+
   const postItems = posts
-    .filter((post) => wants(post.category, true))
+    .filter((post) =>
+      post.category === "reports" ? wantsReports : wants(post.category, true),
+    )
     .map((post) => {
       const baseSlug = post.slug.split("/").pop();
       const legacyKey = baseSlug ? `/${baseSlug}` : null;
+      // Moved stories keep the link, and so the GUID, they had when readers
+      // first saw them.
       const legacyLink =
-        legacyKey && legacyPaths.has(legacyKey) ? `${legacyKey}/` : post.url;
+        movedStories[post.url] ??
+        (legacyKey && legacyPaths.has(legacyKey) ? `${legacyKey}/` : post.url);
       const leadingImageSrc =
         post.leadingImage?.src ??
         "https://cdn.hackclub.com/019dbae9-5242-745b-acd2-3476ab3c52a3/og-default.png";

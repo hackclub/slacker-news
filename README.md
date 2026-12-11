@@ -8,7 +8,7 @@ Official news from the [Hack Club](https://hackclub.com?uwu) Slack, highlighting
 
 As of now, some of the cool things Slacker News has include:
 
-- Distinct content columns including news, opinion, essays, and changelogs
+- Distinct content columns including news, opinion, essays, reports, and changelogs
 - Response and follow-up posts
 - RSS Feeds
 - Headline Images
@@ -35,7 +35,7 @@ Open an issue or pull request to discuss changes. Be aware that I (Evan) have st
 
 If your content submission has not been pre-approved, follow the Submission [guidelines](https://news.hackclub.com/submissions/) for how to proceed. But if you do have authorization to add an article through PR, follow the below instructions:
 
-Create posts in `src/content/posts/` with the naming format: `slug.mdx`
+Create posts in `src/content/posts/` with the naming format: `slug.mdx`. Put a post in the folder of its section (`news`, `opinion`, `essays` or `reports`); the folder names the section and the address, `/reports/<slug>/`.
 
 ```markdown
 ---
