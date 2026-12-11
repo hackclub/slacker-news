@@ -1,0 +1,19 @@
+---
+import HomeFront from "../../components/HomeFront.astro";
+
+// The homepage's front as a signed-in reader sees it, for the script on the
+// homepage to put in place of the signed-out one. It depends on who is
+// asking, so it is never stored, and a reader who is not signed in gets 401.
+export const prerender = false;
+export const partial = true;
+
+Astro.response.headers.set("Cache-Control", "private, no-store");
+if (!Astro.locals.user) {
+  return new Response(null, {
+    status: 401,
+    headers: { "Cache-Control": "private, no-store" },
+  });
+}
+---
+
+<HomeFront authenticated />
