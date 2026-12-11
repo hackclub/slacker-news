@@ -12,6 +12,7 @@ import {
   type ChangelogEntry,
 } from "../lib/content";
 import HomepageSlackColumns from "../components/HomepageSlackColumns.astro";
+import RedesignPollResults from "../components/RedesignPollResults.astro";
 
 import ColumnFeedCard from "../components/ColumnFeedCard.astro";
 import Byline from "../components/Byline.astro";
@@ -314,6 +315,8 @@ function getSlackHomepageLimit(column: { homepageLimit?: number; homepageFetchLi
       </div>
     </section>
     </div>
+
+    <RedesignPollResults />
   </div>
 
   <script>

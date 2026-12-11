@@ -1,0 +1,245 @@
+---
+// Results of the redesign poll (src/lib/redesign-poll.ts), at the foot of the
+// homepage. Each question shows a bar of votes, new against old, and a toggle
+// that puts that look on this page. The counts load after the page, from
+// GET /api/redesign-poll. Hidden inside the poll's own preview frame.
+import { POLL_PATH, POLL_QUESTIONS } from "../lib/redesign-poll";
+---
+
+<section class="front-section poll-results" aria-labelledby="poll-results-title">
+  <header class="front-section-head">
+    <h2 class="front-section-title" id="poll-results-title">
+      <a href={POLL_PATH}>Redesign poll</a>
+    </h2>
+    <span class="front-section-note poll-results-note">Loading the votes…</span>
+    <a href={POLL_PATH} class="front-section-more">Vote &rarr;</a>
+  </header>
+
+  <ul class="poll-results-list">
+    {POLL_QUESTIONS.map((question) => (
+      <li class="poll-result" data-key={question.key}>
+        <div class="poll-result-head">
+          <h3 class="poll-result-question">{question.question}</h3>
+          <div class="poll-result-toggle" role="group" aria-label={`Show ${question.question.toLowerCase()} on this page`}>
+            <button type="button" data-choice="new" aria-pressed="true">New</button>
+            <button type="button" data-choice="old" aria-pressed="false">Old</button>
+          </div>
+        </div>
+        <div class="poll-result-bar" aria-hidden="true">
+          <span class="poll-result-bar-new"></span>
+          <span class="poll-result-bar-old"></span>
+        </div>
+        <div class="poll-result-labels">
+          <span class="poll-result-label-new">
+            {question.newLabel} <strong class="poll-result-count" data-choice="new"></strong>
+          </span>
+          <span class="poll-result-label-old">
+            <strong class="poll-result-count" data-choice="old"></strong> {question.oldLabel}
+          </span>
+        </div>
+      </li>
+    ))}
+  </ul>
+</section>
+
+<script>
+  import { POLL_TRY_STORAGE_KEY, type PollResults } from "../lib/redesign-poll";
+
+  function readTried(): Record<string, string> {
+    try {
+      return JSON.parse(sessionStorage.getItem(POLL_TRY_STORAGE_KEY) ?? "{}").choices ?? {};
+    } catch {
+      return {};
+    }
+  }
+
+  function writeTried(choices: Record<string, string>) {
+    try {
+      sessionStorage.setItem(POLL_TRY_STORAGE_KEY, JSON.stringify({ choices }));
+    } catch {}
+    // The layout's poll script (BaseLayout.astro) applies the looks.
+    window.dispatchEvent(new Event(POLL_TRY_STORAGE_KEY));
+  }
+
+  function showResults(panel: HTMLElement, results: PollResults) {
+    const note = panel.querySelector(".poll-results-note");
+    if (note) {
+      note.textContent = `${results.voters} ${results.voters === 1 ? "vote" : "votes"} so far. Try either look here.`;
+    }
+    for (const item of panel.querySelectorAll<HTMLElement>(".poll-result")) {
+      const counts = results.questions[item.dataset.key ?? ""];
+      if (!counts) continue;
+      const total = counts.new + counts.old;
+      const newShare = total ? (counts.new / total) * 100 : 50;
+      item.style.setProperty("--poll-new-share", `${newShare}%`);
+      for (const count of item.querySelectorAll<HTMLElement>(".poll-result-count")) {
+        const choice = count.dataset.choice as "new" | "old";
+        const share = total ? Math.round((counts[choice] / total) * 100) : 0;
+        count.textContent = `${counts[choice]} (${share}%)`;
+      }
+      item.classList.toggle("is-winner-new", counts.new > counts.old);
+      item.classList.toggle("is-winner-old", counts.old > counts.new);
+    }
+    panel.classList.add("is-loaded");
+  }
+
+  document.addEventListener("astro:page-load", () => {
+    const panel = document.querySelector<HTMLElement>(".poll-results");
+    if (!panel) return;
+
+    const tried = readTried();
+    for (const item of panel.querySelectorAll<HTMLElement>(".poll-result")) {
+      const key = item.dataset.key ?? "";
+      const buttons = item.querySelectorAll<HTMLButtonElement>(".poll-result-toggle button");
+      const show = (choice: string) => {
+        buttons.forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.choice === choice)));
+      };
+      show(tried[key] === "old" ? "old" : "new");
+      buttons.forEach((button) => {
+        button.addEventListener("click", () => {
+          const choices = readTried();
+          if (button.dataset.choice === "old") choices[key] = "old";
+          else delete choices[key];
+          writeTried(choices);
+          show(button.dataset.choice ?? "new");
+        });
+      });
+    }
+
+    fetch("/api/redesign-poll")
+      .then((response) => (response.ok ? response.json() : Promise.reject(response.status)))
+      .then((results: PollResults) => showResults(panel, results))
+      .catch(() => {
+        const note = panel.querySelector(".poll-results-note");
+        if (note) note.textContent = "The votes couldn't be loaded. You can still try each look.";
+      });
+  });
+</script>
+
+<style>
+  .poll-results {
+    --poll-new: #ec3750;
+    --poll-old: #338eda;
+    margin-top: 72px;
+    padding-bottom: 0;
+  }
+
+  :global(html.poll-framed) .poll-results {
+    display: none;
+  }
+
+  .poll-results-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+    gap: 36px 48px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .poll-result-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 10px;
+  }
+
+  .poll-result-question {
+    margin: 0;
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 1.05rem;
+    line-height: 1.25;
+  }
+
+  .poll-result-toggle {
+    display: inline-flex;
+    flex: none;
+    border: 1px solid #000;
+    border-radius: 999px;
+    overflow: hidden;
+
+    button {
+      padding: 3px 12px;
+      border: 0;
+      background: transparent;
+      color: #000;
+      font: inherit;
+      font-size: 0.8rem;
+      cursor: pointer;
+    }
+
+    button + button {
+      border-left: 1px solid #000;
+    }
+
+    button[aria-pressed="true"][data-choice="new"] {
+      background: var(--poll-new);
+      color: #fff;
+    }
+
+    button[aria-pressed="true"][data-choice="old"] {
+      background: var(--poll-old);
+      color: #fff;
+    }
+
+    button:focus-visible {
+      outline: 2px solid #000;
+      outline-offset: -4px;
+    }
+  }
+
+  .poll-result-bar {
+    display: flex;
+    height: 12px;
+    border-radius: 999px;
+    overflow: hidden;
+    background: #ddd;
+  }
+
+  .poll-result-bar-new,
+  .poll-result-bar-old {
+    transition: flex-basis 0.4s ease;
+  }
+
+  .poll-result-bar-new {
+    flex: 0 0 var(--poll-new-share, 50%);
+    background: var(--poll-new);
+  }
+
+  .poll-result-bar-old {
+    flex: 1 1 auto;
+    background: var(--poll-old);
+  }
+
+  .poll-results:not(.is-loaded) .poll-result-bar span {
+    opacity: 0.25;
+  }
+
+  .poll-result-labels {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    margin-top: 8px;
+    font-size: 0.85rem;
+    line-height: 1.35;
+    color: #555;
+  }
+
+  .poll-result-label-old {
+    text-align: right;
+  }
+
+  .poll-result-count {
+    color: #000;
+    white-space: nowrap;
+  }
+
+  .is-winner-new .poll-result-label-new .poll-result-count {
+    color: var(--poll-new);
+  }
+
+  .is-winner-old .poll-result-label-old .poll-result-count {
+    color: var(--poll-old);
+  }
+</style>
