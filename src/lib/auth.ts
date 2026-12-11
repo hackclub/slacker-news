@@ -37,12 +37,18 @@ function createAuth() {
               "https://auth.hackclub.com/.well-known/openid-configuration",
             clientId: import.meta.env.HACKCLUB_CLIENT_ID ?? "",
             clientSecret: import.meta.env.HACKCLUB_CLIENT_SECRET ?? "",
-            scopes: ["openid", "profile", "email", "slack_id"],
+            // No "profile" scope: the Hack Club Auth app no longer grants the
+            // reader's name, and nothing on the site shows it.
+            scopes: ["openid", "email", "slack_id"],
             pkce: true,
             requireIssuerValidation: false,
             // slackId is an additional user field the plugin's type can't see.
+            // Better Auth requires a user name, so fall back to the Slack ID.
             mapProfileToUser: (profile) =>
-              ({ slackId: profile.slack_id }) as Partial<User>,
+              ({
+                slackId: profile.slack_id,
+                name: profile.name || profile.slack_id || profile.sub,
+              }) as Partial<User>,
           },
         ],
       }),
