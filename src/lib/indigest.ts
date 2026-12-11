@@ -70,14 +70,25 @@ function getCacheTtl(): number {
   return 60_000;
 }
 
+// After a refresh fails, the old copy keeps being served and Indigest is left
+// alone for a while, so an outage costs readers nothing and is not hammered.
+const REFRESH_BACKOFF_MS = 15_000;
+const failedRefreshes = new Map<string, number>();
+
 async function getCached<T>(key: string, loader: () => Promise<T>): Promise<T> {
   const now = Date.now();
   const cached = responseCache.get(key) as CacheEntry<T> | undefined;
   const pending = inFlightRequests.get(key) as Promise<T> | undefined;
 
   if (cached) {
-    if (cached.expiresAt <= now && !pending) {
-      void startCachedRequest(key, loader).catch(() => undefined);
+    // A copy past its time is used at once while a new one loads. If the new
+    // one fails, the old one stays, however old.
+    const failedAt = failedRefreshes.get(key);
+    const backingOff = failedAt !== undefined && now - failedAt < REFRESH_BACKOFF_MS;
+    if (cached.expiresAt <= now && !pending && !backingOff) {
+      void startCachedRequest(key, loader).catch(() => {
+        failedRefreshes.set(key, Date.now());
+      });
     }
     return cached.value;
   }
@@ -97,6 +108,7 @@ function startCachedRequest<T>(
         value,
         expiresAt: Date.now() + getCacheTtl(),
       });
+      failedRefreshes.delete(key);
       return value;
     })
     .finally(() => {
