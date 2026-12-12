@@ -2432,6 +2432,11 @@ export function createPlugin() {
           fieldTypes: ["string"],
         },
         {
+          name: "summary",
+          label: "Summary, in the sidebar",
+          fieldTypes: ["text"],
+        },
+        {
           name: "hidden",
           label: "Kept, not shown",
           fieldTypes: ["string"],

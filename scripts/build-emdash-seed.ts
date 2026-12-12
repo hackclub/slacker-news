@@ -213,6 +213,8 @@ const excerpt = {
   slug: "excerpt",
   label: "Summary",
   type: "text",
+  // Shown in the sidebar by the newsroom plugin (src/cms/newsroom/sidebar.tsx).
+  widget: "newsroom:summary",
   options: {
     rows: 4,
     helpText:
