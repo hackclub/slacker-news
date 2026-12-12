@@ -351,9 +351,10 @@ old `author` text and the JSON file are the fallback for anything not yet
 credited. Names and Slack IDs are edited in **Bylines**, with **Byline Schema**
 holding the two fields.
 
-Some fields move to a **Links and visibility** section of the sidebar, drawn by
-`src/cms/newsroom/sidebar.tsx`: the body format, the members-only switch, and
-**Response to** and **Follow-up to** as pickers of other articles by title. They
+Some fields move to a **More options** section of the sidebar, drawn by
+`src/cms/newsroom/sidebar.tsx`: the body format, the members-only switch,
+**Response to** and **Follow-up to** as pickers of other articles by title, and
+the optional **Summary** (lists use the article's opening when it is empty). They
 are still ordinary fields, so saving, drafts and co-editing work as before.
 Choosing a body format shows only that body in the editor; the other is kept.
 The author text field is hidden. EmDash gives a plugin no way to place a field
