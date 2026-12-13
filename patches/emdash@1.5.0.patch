@@ -1,0 +1,27 @@
+diff --git a/dist/http-route-dispatch-BsjkWBZF.mjs b/dist/http-route-dispatch-BsjkWBZF.mjs
+--- a/dist/http-route-dispatch-BsjkWBZF.mjs
++++ b/dist/http-route-dispatch-BsjkWBZF.mjs
+@@ -2,7 +2,7 @@
+ import { n as generateFieldSchema } from "./zod-generator-ChRSYUix.mjs";
+ import { n as apiSuccess, t as apiError } from "./error-DcDNU7hZ.mjs";
+ import { i as pluginRouteResponseToWire, n as parseDeclaredPluginRouteInput, r as pluginRouteResponseFromWire, t as PluginRouteRequestError } from "./route-wire-DKSTaEz_.mjs";
+-import { a as requireOwnerPerm, o as requirePerm } from "./authorize-B-4ogCQG.mjs";
++import { a as requireOwnerPerm, n as entryEditAccess, o as requirePerm } from "./authorize-B-4ogCQG.mjs";
+ import { n as requireScope } from "./scopes-BaR6WUyq.mjs";
+ import { Permissions } from "@emdash-cms/auth";
+ import { getLocaleDir, resolveLocale } from "@emdash-cms/admin/locales";
+@@ -218,8 +218,12 @@
+ 			role: ownerRole
+ 		};
+ 	}
+-	const ownershipDenied = requireOwnerPerm(ownershipUser, authorId, "content:edit_own", "content:edit_any");
+-	if (ownershipDenied) return ownershipDenied;
++	// Patched (slacker-news): the same rule as saving an entry. A Contributor
++	// may edit their own draft (content:edit_own_drafts), so they may also use
++	// the editor's panels and actions on it, as they could not before.
++	if (!ownershipUser) return apiError("UNAUTHORIZED", "Authentication required", 401);
++	const status = "status" in item && typeof item.status === "string" ? item.status : "";
++	if (!entryEditAccess(ownershipUser, { authorId, status })) return apiError("FORBIDDEN", "Insufficient permissions", 403);
+ 	const canonicalId = "id" in item && typeof item.id === "string" ? item.id : null;
+ 	const canonicalLocale = "locale" in item && typeof item.locale === "string" ? item.locale : null;
+ 	const version = "version" in item && typeof item.version === "number" ? item.version : null;
