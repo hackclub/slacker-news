@@ -234,7 +234,10 @@ async function emdashIntegrations() {
       authProviders: [hackClubAuth],
       plugins: [newsroom],
       // Several people can edit one article at once. Needs the Node server,
-      // not a cluster of workers.
+      // not a cluster of workers. Each article's room lives in one process,
+      // so run a single replica, or route each article's requests to the
+      // same server (hash on the URL path). With two replicas behind a
+      // plain load balancer, editors get stuck on "Waiting to join".
       coEditing: true,
     }),
     {
