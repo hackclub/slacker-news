@@ -200,6 +200,9 @@ only been tried with a handful of test articles. Its comments and suggestions
 run as code inside the rich-text editor's page (`rich-review.tsx`), so the
 plugin has to run in the server process rather than a sandbox.
 
+- **Pasting from Google Docs.** The rich-text body drops the blank lines
+  Google Docs copies between paragraphs, and makes each line of a paragraph
+  its own paragraph, so a heading applies to one line only (`paste.ts`).
 - **Review.** An author sends a post for review with the **Submit for review**
   button. An editor then approves it, or requests changes with a note.
 - **Gate.** A post cannot be published or scheduled until the approvals are in
