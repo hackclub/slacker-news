@@ -1,0 +1,311 @@
+---
+import AuthorList from "./AuthorList.astro";
+import SlackAvatar from "./SlackAvatar.astro";
+import SlackMention from "./SlackMention.astro";
+import {
+  getAcknowledgements,
+  getChangelogEntries,
+  getPosts,
+  getSiteConfig,
+  type LongChangelogEntry,
+  type ChangelogEntry,
+} from "../lib/content";
+import HomepageSlackColumns from "./HomepageSlackColumns.astro";
+
+import ColumnFeedCard from "./ColumnFeedCard.astro";
+import Byline from "./Byline.astro";
+import type { BylineSource } from "../lib/byline";
+import { bylineTransitionName, excerptTransitionName, readingTimeTransitionName, titleTransitionName } from "../lib/transitions";
+import { getColumnFeedItems } from "../lib/column-feed";
+import { paragraphsHtml, renderOpeningHtml } from "../lib/lead-excerpt";
+import { stripSlackMrkdwn } from "../lib/search";
+import { parseSlackBlocks } from "../lib/slack-rich-text";
+
+import { getSlackColumnData, getSlackColumns } from "../lib/indigest";
+
+
+// Whether this is the version for a signed-in reader, which adds the protected
+// columns and the protected articles in the lists. The page every reader is
+// sent first is the signed-out one; see src/pages/members/home.astro.
+interface Props {
+  authenticated: boolean;
+}
+const { authenticated } = Astro.props;
+
+// Start the Slack columns that render further down now, beside the posts and
+// the CMS below instead of after them. The components ask for the same data,
+// and share these in-flight requests.
+for (const column of getSlackColumns()) {
+  if (column.homepage && !column.markdownColumns && (!column.authRequired || authenticated)) {
+    void getSlackColumnData(
+      column.column,
+      column.homepageFetchLimit ?? column.homepageLimit ?? column.limit,
+    ).catch(() => undefined);
+  }
+}
+
+const [site, posts, allChangelogs, acknowledgements, opinionItems, newsItems, essayItems] =
+  await Promise.all([
+    getSiteConfig(),
+    getPosts(),
+    getChangelogEntries(),
+    getAcknowledgements(),
+    getColumnFeedItems("opinion", authenticated),
+    getColumnFeedItems("news", authenticated),
+    getColumnFeedItems("essays", authenticated),
+  ]);
+const longChangelogs = allChangelogs.filter((e) => e.kind === "long");
+
+const allNews = posts.filter((post) => post.category === "news");
+
+// News articles published from Slack can lead too. Their slug matches the
+// markdown posts' form ("news/<slug>"), so headlineOverride can name them.
+const slackNewsCandidates = newsItems.flatMap((item) =>
+  item.kind === "slack"
+    ? [{
+        slug: item.article.url.replace(/^\/|\/$/g, ""),
+        url: item.article.url,
+        title: item.article.title,
+        excerpt: "",
+        readingTime: item.readingTime,
+        body: undefined as string | undefined,
+        // Same blocks as the article page, so quotes (including a leading
+        // italic note) stay out of the excerpt, as they do for posts.
+        paragraphs: parseSlackBlocks(item.message.formattedText || item.message.text)
+          .flatMap((block) => (block.type === "paragraph" ? [stripSlackMrkdwn(block.text)] : []))
+          .filter(Boolean),
+        date: item.date,
+        leadingImage: undefined,
+        byline: {
+          slackAuthor: item.article.author,
+          slackUserId: item.message.userId,
+          slackUserName: item.message.userName,
+        } as BylineSource,
+      }]
+    : [],
+);
+
+const allCandidates = [
+  ...slackNewsCandidates,
+  ...allNews.map((p) => ({ slug: p.slug, url: p.url, title: p.title, excerpt: p.excerpt, readingTime: p.readingTime, paragraphs: p.paragraphs, body: p.entry.body, date: p.date, leadingImage: p.leadingImage, byline: { authors: p.author, slackIds: p.authorSlackIds } as BylineSource })),
+  ...longChangelogs.map((c) => ({ slug: c.slug, url: c.url, title: c.title, excerpt: c.excerpt, readingTime: c.readingTime, paragraphs: c.paragraphs, body: c.body, date: new Date(`${c.date}T00:00:00Z`), leadingImage: c.leadingImage, byline: { authors: c.author, slackIds: c.slackIds } as BylineSource })),
+].sort((a, b) => b.date.getTime() - a.date.getTime());
+
+const headline = site.headlineOverride
+  ? allCandidates.find((c) => c.slug === site.headlineOverride) ?? allCandidates[0]
+  : allCandidates[0];
+// The lead excerpt is the article's opening blocks as real HTML. It holds
+// more than fits; the script below trims it to the space beside the opinion
+// rail.
+const headlineExcerptLimit = headline?.leadingImage ? 5 : 8;
+const headlineExcerptHtml = headline?.body
+  ? await renderOpeningHtml(headline.body, headlineExcerptLimit)
+  : paragraphsHtml(headline?.paragraphs ?? [], headlineExcerptLimit);
+
+const displayOpinion = opinionItems.slice(0, 3);
+
+function changelogToPostLike(changelog: LongChangelogEntry) {
+  return {
+    kind: "post" as const,
+    post: {
+      slug: changelog.slug,
+      url: changelog.url,
+      title: changelog.title,
+      excerpt: changelog.excerpt,
+      readingTime: changelog.readingTime,
+      author: changelog.author,
+      authorSlackIds: changelog.slackIds,
+      date: new Date(`${changelog.date}T00:00:00Z`),
+    },
+    date: new Date(`${changelog.date}T00:00:00Z`),
+  };
+}
+
+const longChangelogItems = longChangelogs.map((c) => changelogToPostLike(c as LongChangelogEntry));
+
+const combinedNewsAndChangelogs = [...newsItems, ...longChangelogItems]
+  .filter((item) =>
+    item.kind === "post"
+      ? item.post.slug !== headline?.slug
+      : item.article.url !== headline?.url
+  )
+  .sort((a, b) => b.date.getTime() - a.date.getTime())
+  .slice(0, 8);
+
+const displayNews = combinedNewsAndChangelogs;
+
+const displayEssays = essayItems.slice(0, 4);
+
+// Changelog sits beside acknowledgements (two name columns), so show about as
+// many entries as it takes to match that list's height.
+const recentChangelog = allChangelogs.slice(0, Math.max(3, Math.ceil(acknowledgements.length / 4)));
+// Markdown-column integrations show inside the opinion, news and essays
+// sections instead of a row of their own.
+const homepageSlackColumns = getSlackColumns().filter(
+  (column) =>
+    column.homepage &&
+    !column.markdownColumns &&
+    (!column.authRequired || authenticated)
+);
+
+function getSlackMessagesPerRow(column: { homepageMessagesPerRow?: number }): number {
+  return Math.min(Math.max(Math.round(column.homepageMessagesPerRow ?? 4), 1), 4);
+}
+
+function getSlackHomepageLimit(column: { homepageLimit?: number; homepageFetchLimit?: number; limit?: number }): number {
+  return Math.min(Math.max(Math.round(column.homepageLimit ?? column.homepageFetchLimit ?? column.limit ?? 5), 1), 100);
+}
+---
+
+  <div class="newspaper-front" data-home-front data-member={authenticated ? "1" : undefined}>
+    <div class="front-top">
+      {headline && (
+        <article class="front-lead headline-block linked-card">
+          <a class="linked-card-cover" href={headline.url} aria-hidden="true" tabindex="-1"></a>
+          {headline.leadingImage && (
+            <div class="headline-media">
+              <img
+                src={headline.leadingImage.src}
+                alt={headline.leadingImage.alt}
+                loading="eager"
+                fetchpriority="high"
+                decoding="async"
+              />
+            </div>
+          )}
+
+          <div class="headline-content">
+            <h2 class="block-headline" data-vt-title={titleTransitionName(headline.url)}>
+              <a class="linked-card-title" href={headline.url}>{headline.title}</a>
+              {" "}<Byline {...headline.byline} href={headline.url} />
+            </h2>
+            <div class="block-excerpts">
+              <div
+                id="headline-excerpt"
+                data-vt-excerpt={excerptTransitionName(headline.url)}
+                class="block-excerpt"
+                set:html={headlineExcerptHtml}
+              />
+            </div>
+          </div>
+          <div class="lead-meta">
+            <span class="reading-time" data-vt-reading-time={readingTimeTransitionName(headline.url)}>{headline.readingTime} min read</span>
+            <a
+              class="comment-pill comment-pill--lead"
+              href={`${headline.url}#comments`}
+              data-comment-key={headline.url}
+              data-login-href={`/auth/login?returnTo=${encodeURIComponent(`${headline.url}#comments`)}`}
+              hidden
+            >
+              <svg viewBox="0 0 16 16" width="1em" height="1em" fill="currentColor" aria-hidden="true">
+                <path d="M3 2h10a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H8.5L5 14.5V12H3a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z" />
+              </svg>
+              <span data-comment-count />
+            </a>
+          </div>
+        </article>
+      )}
+
+      <section class="front-rail opinion-block">
+        <header class="front-section-head">
+          <h2 class="front-section-title"><a href="/opinion/">Opinion</a></h2>
+          <a href="/opinion/" class="front-section-more">All opinion &rarr;</a>
+        </header>
+        {displayOpinion.map((item) => (
+          <ColumnFeedCard item={item} variant="opinion" homepage={true} />
+        ))}
+      </section>
+    </div>
+
+    <section class="front-section">
+      <header class="front-section-head">
+        <h2 class="front-section-title"><a href="/news/">News</a></h2>
+        <a href="/news/" class="front-section-more">All news &rarr;</a>
+      </header>
+      <div class="front-section-body front-grid">
+        {displayNews.map((item) => (
+          <ColumnFeedCard item={item} variant="story" homepage={true} />
+        ))}
+      </div>
+    </section>
+
+    {displayEssays.length > 0 && (
+      <section class="front-section">
+        <header class="front-section-head">
+          <h2 class="front-section-title"><a href="/essays/">Essays</a></h2>
+          <a href="/essays/" class="front-section-more">All essays &rarr;</a>
+        </header>
+        <div class="front-section-body front-grid front-grid--2">
+          {displayEssays.map((item) => (
+            <ColumnFeedCard item={item} variant="story" homepage={true} />
+          ))}
+        </div>
+      </section>
+    )}
+
+    <HomepageSlackColumns server:defer returnTo="/">
+      <div slot="fallback" class="front-slack-columns">
+        {homepageSlackColumns.map((column) => (
+          <section class="front-section slack-column-row slack-column-row--loading">
+            <header class="front-section-head">
+              <h2 class="front-section-title"><a href={`/slack/${encodeURIComponent(column.column)}/`}>{column.title}</a></h2>
+              {column.subtitle && <span class="front-section-note">{column.subtitle}</span>}
+              <a class="front-section-more" href={`/slack/${encodeURIComponent(column.column)}/`}>All {column.title} &rarr;</a>
+            </header>
+            <div
+              class="front-section-body front-grid slack-column-row-items"
+              style={`--slack-columns: ${getSlackMessagesPerRow(column)}`}
+            >
+              {Array.from({ length: getSlackHomepageLimit(column) }).map(() => (
+                <div class="slack-column-block slack-column-placeholder"></div>
+              ))}
+            </div>
+          </section>
+        ))}
+      </div>
+    </HomepageSlackColumns>
+
+    <div class="front-pair">
+    <section class="front-pair-col">
+      <header class="front-section-head">
+        <h2 class="front-section-title"><a href="/changelogs/">Changelog</a></h2>
+        <a href="/changelogs/" class="front-section-more">All changelogs &rarr;</a>
+      </header>
+      <div class="changelog-list">
+        {recentChangelog.map((entry) => (
+          <div class="changelog-item">
+            {entry.kind === "long" ? (
+              <a href={entry.url} class="changelog-change changelog-change-link" data-vt-title={titleTransitionName(entry.url)}>{entry.title}</a>
+            ) : (
+              <span class="changelog-change">{entry.change}</span>
+            )}
+            <span class="changelog-meta">
+              {entry.date} &middot;{" "}
+              <span
+                class="changelog-byline"
+                data-vt-byline={entry.kind === "long" ? bylineTransitionName(entry.url) : undefined}
+              ><AuthorList authors={entry.author} slackIds={entry.slackIds} avatars /></span>
+            </span>
+          </div>
+        ))}
+      </div>
+    </section>
+
+    <section class="front-pair-col">
+      <header class="front-section-head">
+        <h2 class="front-section-title"><a href="/acknowledgements/">Acknowledgements</a></h2>
+        <a href="/acknowledgements/" class="front-section-more">All &rarr;</a>
+      </header>
+      <div class="acknowledgements-grid">
+        {acknowledgements.map((person) => {
+          const userName = person.name.trim().replace(/^@+/, "");
+          return (
+            <span class="acknowledgement-name">
+              {person.slackId ? <><SlackAvatar id={person.slackId} /><SlackMention name={userName} id={person.slackId} /></> : person.name}
+            </span>
+          );
+        })}
+      </div>
+    </section>
+    </div>
+  </div>

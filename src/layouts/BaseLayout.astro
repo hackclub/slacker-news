@@ -652,6 +652,7 @@ const socialImageAlt = openGraphImageAlt ?? `${siteTitle} social preview`;
                 cookie + "=1; Path=/; Max-Age=2592000; SameSite=Lax" +
                 (location.protocol === "https:" ? "; Secure" : "");
               showLogOut();
+              document.dispatchEvent(new Event("sn:signed-in"));
             })
             .catch(function () {});
         }
