@@ -432,7 +432,7 @@ async function buildPosts(includeRemote: boolean): Promise<Post[]> {
 
   for (const post of processedPosts) {
     for (const otherPost of processedPosts) {
-      if (otherPost.responseTo?.includes(post.slug)) {
+      if (otherPost.responseTo?.some((ref) => sameArticle(ref, post.slug))) {
         if (!post.responses) post.responses = [];
         const exists = post.responses.some((r) => r.slug === otherPost.slug);
         if (!exists) {
@@ -443,7 +443,7 @@ async function buildPosts(includeRemote: boolean): Promise<Post[]> {
           });
         }
       }
-      if (otherPost.followUpTo?.includes(post.slug)) {
+      if (otherPost.followUpTo?.some((ref) => sameArticle(ref, post.slug))) {
         if (!post.followUps) post.followUps = [];
         const exists = post.followUps.some((f) => f.slug === otherPost.slug);
         if (!exists) {
@@ -717,17 +717,29 @@ export type LinkedStory = PostReference & {
   slackIds?: string[];
 };
 
+/**
+ * Whether a reference ("response to", "follow-up to") names an article. The
+ * CMS picker stores the slug alone, which survives a change of category; the
+ * MDX files write `category/slug`, sometimes with a trailing slash. Any of
+ * them matches.
+ */
+export function sameArticle(reference: string, slug: string): boolean {
+  const last = (text: string) =>
+    text.trim().replace(/\/+$/, "").split("/").pop();
+  return last(reference) === last(slug);
+}
+
 export function linkedStories(
   slugs: string[] | undefined,
   posts: Post[],
   changelogs: ChangelogEntry[],
 ): LinkedStory[] {
   return (slugs ?? []).flatMap((slug): LinkedStory[] => {
-    const post = posts.find((entry) => entry.slug === slug);
+    const post = posts.find((entry) => sameArticle(slug, entry.slug));
     if (post) {
       return [
         {
-          slug,
+          slug: post.slug,
           title: post.title,
           url: post.url,
           authors: post.author,
@@ -737,12 +749,12 @@ export function linkedStories(
     }
     const changelog = changelogs.find(
       (entry): entry is LongChangelogEntry =>
-        entry.kind === "long" && entry.slug === slug,
+        entry.kind === "long" && sameArticle(slug, entry.slug),
     );
     if (changelog) {
       return [
         {
-          slug,
+          slug: changelog.slug,
           title: changelog.title,
           url: changelog.url,
           authors: changelog.author,
