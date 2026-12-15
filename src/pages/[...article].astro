@@ -40,7 +40,7 @@ const cmsPost = cmsEnabled
 const previewing = Boolean(previewToken) && (await previewedPostPath()) === path;
 if (cmsPost?.membersOnly) {
   if (!Astro.locals.user && !previewing) {
-    return Astro.redirect(`/auth/login?returnTo=${encodeURIComponent(Astro.url.pathname)}`);
+    return Astro.redirect(`/auth/login?returnTo=${encodeURIComponent(Astro.url.pathname + Astro.url.search)}`);
   }
   // A protected article must never land in a shared cache.
   Astro.response.headers.set("Cache-Control", "private, no-store");
