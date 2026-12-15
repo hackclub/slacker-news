@@ -64,13 +64,12 @@ const counterRows = Array.from(rowsByKey.values());
 <BaseLayout title="Pageview Stats" siteTitle={site.title} siteDescription={site.description}>
   <section class="stats-page">
     <h1>Pageview Stats</h1>
-    <p>Enter a slug to see its views, or load totals for everything tracked.</p>
+    <p>Enter a slug to see its views.</p>
 
     <form id="stats-form" class="stats-form">
       <label for="stats-slug">Slug</label>
       <input id="stats-slug" name="slug" type="text" placeholder="e.g. shops-are-crabs-but-not-the-system" autocomplete="off" spellcheck="false" />
       <button type="submit">Show stats</button>
-      <button type="button" id="stats-all-button">Show all views</button>
     </form>
 
     <p id="stats-status" class="stats-status" role="status" aria-live="polite"></p>
@@ -90,90 +89,8 @@ const counterRows = Array.from(rowsByKey.values());
       </div>
     </div>
 
-    <div class="stats-sections" id="stats-all" hidden>
-      <section class="stats-block">
-        <h2>All Views</h2>
-        <div class="stats-table-wrap">
-          <table class="stats-table">
-            <thead>
-              <tr>
-                <th scope="col">Views</th>
-                <th scope="col">Path</th>
-                <th scope="col">Title</th>
-              </tr>
-            </thead>
-            <tbody id="abacus-total-body"></tbody>
-          </table>
-        </div>
-      </section>
-
-      <section class="stats-block">
-        <h2>Pages</h2>
-        <div class="stats-table-wrap">
-          <table class="stats-table">
-            <thead>
-              <tr>
-                <th scope="col">Views</th>
-                <th scope="col">Path</th>
-                <th scope="col">Title</th>
-              </tr>
-            </thead>
-            <tbody id="abacus-pages-body"></tbody>
-          </table>
-        </div>
-      </section>
-
-      <section class="stats-block">
-        <h2>News</h2>
-        <div class="stats-table-wrap">
-          <table class="stats-table">
-            <thead>
-              <tr>
-                <th scope="col">Views</th>
-                <th scope="col">Path</th>
-                <th scope="col">Title</th>
-              </tr>
-            </thead>
-            <tbody id="abacus-news-body"></tbody>
-          </table>
-        </div>
-      </section>
-
-      <section class="stats-block">
-        <h2>Essays</h2>
-        <div class="stats-table-wrap">
-          <table class="stats-table">
-            <thead>
-              <tr>
-                <th scope="col">Views</th>
-                <th scope="col">Path</th>
-                <th scope="col">Title</th>
-              </tr>
-            </thead>
-            <tbody id="abacus-other-body"></tbody>
-          </table>
-        </div>
-      </section>
-
-      <section class="stats-block">
-        <h2>Changelogs</h2>
-        <div class="stats-table-wrap">
-          <table class="stats-table">
-            <thead>
-              <tr>
-                <th scope="col">Views</th>
-                <th scope="col">Path</th>
-                <th scope="col">Title</th>
-              </tr>
-            </thead>
-            <tbody id="abacus-changelogs-body"></tbody>
-          </table>
-        </div>
-      </section>
-    </div>
-
     <noscript>
-      <p>Enable JavaScript to view live stats.</p>
+      <p>Enable JavaScript to view stats.</p>
     </noscript>
   </section>
 
@@ -184,11 +101,13 @@ const counterRows = Array.from(rowsByKey.values());
 
     async function getCounterValue(row) {
       try {
-        const response = await fetchWithRetry(row.url);
+        const response = await fetch(row.url, { signal: AbortSignal.timeout(10000) });
+        if (response.status === 404) {
+          return { ...row, value: 0, error: null };
+        }
         if (!response.ok) {
           return { ...row, value: null, error: `HTTP ${response.status}` };
         }
-
         const data = await response.json();
         const parsed = Number(data?.value);
         return { ...row, value: Number.isFinite(parsed) ? parsed : 0, error: null };
@@ -198,121 +117,8 @@ const counterRows = Array.from(rowsByKey.values());
       }
     }
 
-    async function wait(ms) {
-      return new Promise((resolve) => setTimeout(resolve, ms));
-    }
-
-    async function fetchWithRetry(url, maxAttempts = 3) {
-      for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-        const response = await fetch(url);
-        if (response.status !== 429 || attempt === maxAttempts) {
-          return response;
-        }
-
-        const retryAfterMs = Number(response.headers.get("Retry-After")) || 1000;
-        await wait(Math.min(5000, Math.max(250, retryAfterMs)));
-      }
-
-      return fetch(url);
-    }
-
-    function appendCell(rowElement, text) {
-      const cell = document.createElement("td");
-      cell.textContent = text;
-      rowElement.appendChild(cell);
-      return cell;
-    }
-
-    function sumValues(rows) {
-      return rows.reduce((total, row) => total + (row.value ?? 0), 0);
-    }
-
-    function loadedRows(rows) {
-      return rows.filter((row) => row.value !== null);
-    }
-
-    function createViewsCell(value, maxValue) {
-      const cell = document.createElement("td");
-      cell.className = "views-cell";
-
-      const valueWrap = document.createElement("div");
-      valueWrap.className = "views-value-wrap";
-
-      const text = document.createElement("span");
-      text.className = "views-value";
-
-      if (value === null) {
-        text.textContent = "n/a";
-        cell.classList.add("views-cell-na");
-        valueWrap.appendChild(text);
-        cell.appendChild(valueWrap);
-        return cell;
-      }
-
-      text.textContent = formatNumber(value);
-
-      const barWrap = document.createElement("div");
-      barWrap.className = "views-bar-wrap";
-
-      const bar = document.createElement("div");
-      bar.className = "views-bar";
-      const percentage = maxValue > 0 ? (value / maxValue) * 100 : 0;
-      bar.style.width = `${Math.max(8, Math.min(100, percentage))}%`;
-      barWrap.appendChild(bar);
-
-      valueWrap.appendChild(text);
-      valueWrap.appendChild(barWrap);
-      cell.appendChild(valueWrap);
-      return cell;
-    }
-
-    function createSubtotalRow(label, value, maxValue) {
-      const row = document.createElement("tr");
-      row.className = "stats-subtotal";
-
-      row.appendChild(createViewsCell(value, maxValue));
-
-      appendCell(row, "-");
-      appendCell(row, label);
-
-      return row;
-    }
-
-    function createDataRow(result, maxValue) {
-      const row = document.createElement("tr");
-      row.className = "stats-row";
-
-      row.appendChild(createViewsCell(result.value, maxValue));
-
-      const pathCell = document.createElement("td");
-      const pathLink = document.createElement("a");
-      pathLink.href = result.path;
-      pathLink.textContent = result.path;
-      pathCell.appendChild(pathLink);
-      row.appendChild(pathCell);
-
-      appendCell(row, result.label);
-
-      if (result.error) {
-        row.title = result.error;
-      }
-
-      return row;
-    }
-
-    function appendSection(body, options) {
-      const { label, rows, maxValue } = options;
-      const total = sumValues(loadedRows(rows));
-      body.appendChild(createSubtotalRow(label, total, maxValue));
-
-      for (const row of rows) {
-        body.appendChild(createDataRow(row, maxValue));
-      }
-    }
-
     function setStatus(text) {
-      const status = document.getElementById("stats-status");
-      if (status) status.textContent = text;
+      document.getElementById("stats-status").textContent = text;
     }
 
     function normalizeSlug(input) {
@@ -329,11 +135,31 @@ const counterRows = Array.from(rowsByKey.values());
       });
     }
 
+    function createRow(result) {
+      const row = document.createElement("tr");
+
+      const views = document.createElement("td");
+      views.textContent = result.value === null ? "n/a" : formatNumber(result.value);
+      row.appendChild(views);
+
+      const pathCell = document.createElement("td");
+      const link = document.createElement("a");
+      link.href = result.path;
+      link.textContent = result.path;
+      pathCell.appendChild(link);
+      row.appendChild(pathCell);
+
+      const title = document.createElement("td");
+      title.textContent = result.label;
+      row.appendChild(title);
+
+      if (result.error) row.title = result.error;
+      return row;
+    }
+
     async function lookupSlug(input) {
       const lookup = document.getElementById("stats-lookup");
       const body = document.getElementById("abacus-lookup-body");
-      if (!lookup || !body) return;
-
       const slug = normalizeSlug(input);
       lookup.hidden = true;
       body.textContent = "";
@@ -351,69 +177,16 @@ const counterRows = Array.from(rowsByKey.values());
 
       setStatus("Loading...");
       const results = await Promise.all(matches.map(getCounterValue));
-      const maxValue = Math.max(...results.map((row) => row.value ?? 0), 1);
-      for (const result of results) {
-        body.appendChild(createDataRow(result, maxValue));
-      }
+      for (const result of results) body.appendChild(createRow(result));
       lookup.hidden = false;
-      setStatus("");
+      const failed = results.find((result) => result.error);
+      setStatus(failed ? `Could not load views: ${failed.error}` : "");
     }
 
-    let allLoaded = false;
-
-    async function loadAll(button) {
-      if (allLoaded) return;
-      button.disabled = true;
-      setStatus("Loading all views...");
-      await loadStats();
-      allLoaded = true;
-      document.getElementById("stats-all").hidden = false;
-      setStatus("");
-      button.disabled = false;
-    }
-
-    async function loadStats() {
-      const totalBody = document.getElementById("abacus-total-body");
-      const pagesBody = document.getElementById("abacus-pages-body");
-      const newsBody = document.getElementById("abacus-news-body");
-      const otherBody = document.getElementById("abacus-other-body");
-      const changelogsBody = document.getElementById("abacus-changelogs-body");
-
-      if (!totalBody || !pagesBody || !newsBody || !otherBody || !changelogsBody) return;
-
-      const results = await Promise.all(counterRows.map(getCounterValue));
-
-      const pages = results.filter((row) => row.kind === "page").sort((a, b) => (b.value ?? 0) - (a.value ?? 0));
-      const articleRows = results.filter((row) => row.kind === "article").sort((a, b) => (b.value ?? 0) - (a.value ?? 0));
-      const changelogs = results.filter((row) => row.kind === "changelog").sort((a, b) => (b.value ?? 0) - (a.value ?? 0));
-      const news = articleRows.filter((row) => row.path.startsWith("/news/"));
-      const nonNewsArticles = articleRows.filter((row) => !row.path.startsWith("/news/"));
-      const loaded = loadedRows(results);
-      const maxValue = Math.max(sumValues(loaded), ...loaded.map((row) => row.value ?? 0), 1);
-
-      totalBody.textContent = "";
-      pagesBody.textContent = "";
-      newsBody.textContent = "";
-      otherBody.textContent = "";
-      changelogsBody.textContent = "";
-
-      totalBody.appendChild(createSubtotalRow("All Tracked Views", sumValues(loaded), maxValue));
-      appendSection(pagesBody, { label: "Pages Total", rows: pages, maxValue });
-      appendSection(newsBody, { label: "News Total", rows: news, maxValue });
-      appendSection(otherBody, { label: "Other Articles Total", rows: nonNewsArticles, maxValue });
-      appendSection(changelogsBody, { label: "Changelog Total", rows: changelogs, maxValue });
-
-    }
-
-    const form = document.getElementById("stats-form");
-    const slugInput = document.getElementById("stats-slug");
-    const allButton = document.getElementById("stats-all-button");
-
-    form?.addEventListener("submit", (event) => {
+    document.getElementById("stats-form").addEventListener("submit", (event) => {
       event.preventDefault();
-      lookupSlug(slugInput.value);
+      lookupSlug(document.getElementById("stats-slug").value);
     });
-    allButton?.addEventListener("click", () => loadAll(allButton));
   </script>
 </BaseLayout>
 
