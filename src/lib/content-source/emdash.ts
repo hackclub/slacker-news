@@ -175,6 +175,18 @@ export async function previewPostPath(id: string): Promise<string | undefined> {
   return section ? `/${section}/${post.id}/` : undefined;
 }
 
+/**
+ * The address of the post this request's preview token is for, if it carries
+ * a valid one. EmDash's middleware has already checked the token's signature
+ * and expiry, and only people who may read drafts are given one.
+ */
+export async function previewedPostPath(): Promise<string | undefined> {
+  const post = await previewedPost();
+  if (!post) return undefined;
+  const section = categoryOf(post.data);
+  return section ? `/${section}/${post.id}/` : undefined;
+}
+
 export async function loadPosts(): Promise<SourceEntry<PostData>[]> {
   const entries = await loadAll("posts");
   const previewed = await previewedPost();

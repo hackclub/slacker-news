@@ -19,6 +19,10 @@ export async function previewPostPath(
   return undefined;
 }
 
+export async function previewedPostPath(): Promise<string | undefined> {
+  return undefined;
+}
+
 export async function loadPosts(): Promise<SourceEntry<PostData>[]> {
   const entries = await getCollection("posts");
   return entries.map((entry) => ({
