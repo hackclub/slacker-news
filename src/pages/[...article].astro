@@ -2,7 +2,7 @@
 import BaseLayout from "../layouts/BaseLayout.astro";
 import { bylineTransitionName, excerptTransitionName, titleTransitionName } from "../lib/transitions";
 import { getPosts, getSiteConfig } from "../lib/content";
-import { cmsEnabled } from "#content-source";
+import { cmsEnabled, previewPostPath } from "#content-source";
 import { getMarkdownColumnArticles, MARKDOWN_COLUMNS } from "../lib/indigest";
 import SlackMention from "../components/SlackMention.astro";
 import SlackAvatar from "../components/SlackAvatar.astro";
@@ -18,6 +18,19 @@ import CommentsHash from "../components/CommentsHash.astro";
 export const prerender = false;
 
 const path = `/${Astro.params.article ?? ""}/`;
+const segments = (Astro.params.article ?? "").split("/").filter(Boolean);
+// The editor's Preview button opens /posts/<id>?_preview=..., since a post's
+// address depends on its category. Send it on to that address, token and all.
+const previewToken = Astro.url.searchParams.get("_preview");
+if (cmsEnabled && previewToken && segments.length === 2 && segments[0] === "posts") {
+  const target = await previewPostPath(segments[1]!);
+  if (target) {
+    Astro.response.headers.set("Cache-Control", "private, no-store");
+    return Astro.redirect(`${target}?_preview=${encodeURIComponent(previewToken)}`);
+  }
+}
+// A preview shows a draft, which must never land in a shared cache.
+if (previewToken) Astro.response.headers.set("Cache-Control", "private, no-store");
 // With CMS=emdash no post is prerendered, so CMS posts reach this page too.
 const cmsPost = cmsEnabled
   ? (await getPosts({ includeProtected: true })).find((post) => post.url === path)
@@ -31,7 +44,6 @@ if (cmsPost?.membersOnly) {
 }
 // Every unmatched path lands here, so only ones shaped like an article
 // (/<markdown column>/<slug>/) are worth asking Indigest about.
-const segments = (Astro.params.article ?? "").split("/").filter(Boolean);
 const found =
   !cmsPost && segments.length === 2 && MARKDOWN_COLUMNS.includes(segments[0]!)
     ? (await getMarkdownColumnArticles(true)).find(
