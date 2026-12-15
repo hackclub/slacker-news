@@ -25,3 +25,17 @@ diff --git a/dist/http-route-dispatch-BsjkWBZF.mjs b/dist/http-route-dispatch-Bs
  	const canonicalId = "id" in item && typeof item.id === "string" ? item.id : null;
  	const canonicalLocale = "locale" in item && typeof item.locale === "string" ? item.locale : null;
  	const version = "version" in item && typeof item.version === "number" ? item.version : null;
+diff --git a/dist/astro/routes/api/content/_collection_/_id_/preview-url.mjs b/dist/astro/routes/api/content/_collection_/_id_/preview-url.mjs
+--- a/dist/astro/routes/api/content/_collection_/_id_/preview-url.mjs
++++ b/dist/astro/routes/api/content/_collection_/_id_/preview-url.mjs
+@@ -32,7 +32,9 @@
+ 	}
+ 	const body = await parseOptionalBody(request, contentPreviewUrlBody, {});
+ 	if (isParseError(body)) return body;
+-	const expiresIn = body.expiresIn || "1h";
++	// Slacker News: preview links are shared for review and should keep working, so
++	// the admin's default lasts ten years instead of an hour.
++	const expiresIn = body.expiresIn || "520w";
+ 	const explicitPattern = body.pathPattern || import.meta.env.EMDASH_PREVIEW_PATH_PATTERN || null;
+ 	const i18n = getI18nConfig();
+ 	let localeSegment = "";
