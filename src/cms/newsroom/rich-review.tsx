@@ -33,6 +33,7 @@ import type { Anchor } from "./anchors";
 import { docText, endPos, offsetAt, startPos } from "./doc-text";
 import { mentionsPlugin } from "./mentions";
 import { pastePlugin } from "./paste";
+import { pastedImagesPlugin } from "./paste-images";
 import type { DocText } from "./doc-text";
 import type { ReviewComment } from "./review";
 
@@ -1070,11 +1071,15 @@ function mountToggle(store: Store, surface: Element): () => void {
 const attached = new WeakSet<object>();
 const tidied = new WeakSet<object>();
 
-/** Paste tidying, on every rich-text body, a new article's too. */
+/**
+ * Paste tidying, and moving pictures held inside the body into the media
+ * library, on every rich-text body, a new article's too.
+ */
 function tidyPastes(editor: EditorLike) {
   if (tidied.has(editor)) return;
   tidied.add(editor);
   editor.registerPlugin(pastePlugin());
+  editor.registerPlugin(pastedImagesPlugin());
 }
 
 function attach(editor: EditorLike, element: HTMLElement) {

@@ -2,6 +2,7 @@ import {
   getEmDashCollection,
   getEmDashEntry,
   getPluginSetting,
+  getRequestContext,
   getSiteSettings,
 } from "emdash";
 import { getDb } from "emdash/runtime";
@@ -136,15 +137,52 @@ function entry<Data>(
   return { id, data, body, render: () => render(body) };
 }
 
+/**
+ * The post a preview link (`?_preview=...`) is for, draft and all. EmDash
+ * serves a published post's draft in the collection by itself; a post that
+ * was never published is not in it, so it is fetched on its own.
+ */
+async function previewedPost(): Promise<
+  { id: string; dbId: string; data: Fields } | undefined
+> {
+  const preview = getRequestContext()?.preview;
+  if (preview?.collection !== "posts") return undefined;
+  const { entry } = await getEmDashEntry("posts", preview.id);
+  if (!entry) return undefined;
+  return {
+    id: entry.id,
+    dbId: preview.id,
+    data: entry.data as Fields,
+  };
+}
+
+function categoryOf(data: Fields): string | undefined {
+  // The category is a taxonomy term, picked in the editor's sidebar.
+  const terms = (data.terms as Record<string, { slug?: string }[]> | undefined)
+    ?.category;
+  return text(terms?.[0]?.slug);
+}
+
+/**
+ * Where the post a preview link is for lives on the site, when the link is
+ * for the post with this id. The editor's Preview button opens
+ * /posts/<id>?_preview=..., and the article page sends it on here.
+ */
+export async function previewPostPath(id: string): Promise<string | undefined> {
+  const post = await previewedPost();
+  if (!post || (post.dbId !== id && post.id !== id)) return undefined;
+  const section = categoryOf(post.data);
+  return section ? `/${section}/${post.id}/` : undefined;
+}
+
 export async function loadPosts(): Promise<SourceEntry<PostData>[]> {
   const entries = await loadAll("posts");
+  const previewed = await previewedPost();
+  if (previewed && !entries.some((entry) => entry.id === previewed.id))
+    entries.push({ id: previewed.id, data: previewed.data });
   return entries.flatMap(({ id: slug, data }) => {
-    // The category is a taxonomy term, picked in the editor's sidebar. An
-    // article without one has no address, so it stays off the site.
-    const terms = (
-      data.terms as Record<string, { slug?: string }[]> | undefined
-    )?.category;
-    const category = text(terms?.[0]?.slug);
+    // An article without a category has no address, so it stays off the site.
+    const category = categoryOf(data);
     if (!category) {
       console.warn(`CMS post "${slug}" has no category, so it is not shown.`);
       return [];
