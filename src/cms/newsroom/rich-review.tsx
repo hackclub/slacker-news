@@ -1120,10 +1120,16 @@ function attach(editor: EditorLike, element: HTMLElement) {
   });
 }
 
+// The body's editor. While co-editing, EmDash marks the field with
+// data-co-editing-field; in single-editor mode only the field's id
+// (field-body_rich) names it, so both are looked for.
+const BODY_EDITOR =
+  '[data-co-editing-field="body_rich"] .ProseMirror, #field-body_rich .ProseMirror';
+
 function scan() {
   for (const element of document.querySelectorAll<
     HTMLElement & { editor?: EditorLike }
-  >('[data-co-editing-field="body_rich"] .ProseMirror')) {
+  >(BODY_EDITOR)) {
     if (!element.editor) continue;
     tidyPastes(element.editor);
     attach(element.editor, element);
