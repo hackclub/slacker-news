@@ -64,9 +64,33 @@ const counterRows = Array.from(rowsByKey.values());
 <BaseLayout title="Pageview Stats" siteTitle={site.title} siteDescription={site.description}>
   <section class="stats-page">
     <h1>Pageview Stats</h1>
-    <p>Live totals for all tracked pages, articles, and longform changelogs.</p>
+    <p>Enter a slug to see its views, or load totals for everything tracked.</p>
 
-    <div class="stats-sections">
+    <form id="stats-form" class="stats-form">
+      <label for="stats-slug">Slug</label>
+      <input id="stats-slug" name="slug" type="text" placeholder="e.g. shops-are-crabs-but-not-the-system" autocomplete="off" spellcheck="false" />
+      <button type="submit">Show stats</button>
+      <button type="button" id="stats-all-button">Show all views</button>
+    </form>
+
+    <p id="stats-status" class="stats-status" role="status" aria-live="polite"></p>
+
+    <div id="stats-lookup" class="stats-block" hidden>
+      <div class="stats-table-wrap">
+        <table class="stats-table">
+          <thead>
+            <tr>
+              <th scope="col">Views</th>
+              <th scope="col">Path</th>
+              <th scope="col">Title</th>
+            </tr>
+          </thead>
+          <tbody id="abacus-lookup-body"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="stats-sections" id="stats-all" hidden>
       <section class="stats-block">
         <h2>All Views</h2>
         <div class="stats-table-wrap">
@@ -286,6 +310,68 @@ const counterRows = Array.from(rowsByKey.values());
       }
     }
 
+    function setStatus(text) {
+      const status = document.getElementById("stats-status");
+      if (status) status.textContent = text;
+    }
+
+    function normalizeSlug(input) {
+      let value = input.trim().toLowerCase();
+      value = value.replace(/^https?:\/\/[^/]+/, "").replace(/[?#].*$/, "");
+      return value.replace(/^\/+|\/+$/g, "");
+    }
+
+    function findRows(slug) {
+      if (!slug) return [];
+      return counterRows.filter((row) => {
+        const path = row.path.replace(/^\/+|\/+$/g, "").toLowerCase();
+        return path === slug || path.split("/").pop() === slug;
+      });
+    }
+
+    async function lookupSlug(input) {
+      const lookup = document.getElementById("stats-lookup");
+      const body = document.getElementById("abacus-lookup-body");
+      if (!lookup || !body) return;
+
+      const slug = normalizeSlug(input);
+      lookup.hidden = true;
+      body.textContent = "";
+
+      if (!slug) {
+        setStatus("Enter a slug first.");
+        return;
+      }
+
+      const matches = findRows(slug);
+      if (matches.length === 0) {
+        setStatus(`No tracked page matches "${slug}".`);
+        return;
+      }
+
+      setStatus("Loading...");
+      const results = await Promise.all(matches.map(getCounterValue));
+      const maxValue = Math.max(...results.map((row) => row.value ?? 0), 1);
+      for (const result of results) {
+        body.appendChild(createDataRow(result, maxValue));
+      }
+      lookup.hidden = false;
+      setStatus("");
+    }
+
+    let allLoaded = false;
+
+    async function loadAll(button) {
+      if (allLoaded) return;
+      button.disabled = true;
+      setStatus("Loading all views...");
+      await loadStats();
+      allLoaded = true;
+      document.getElementById("stats-all").hidden = false;
+      setStatus("");
+      button.disabled = false;
+    }
+
     async function loadStats() {
       const totalBody = document.getElementById("abacus-total-body");
       const pagesBody = document.getElementById("abacus-pages-body");
@@ -319,7 +405,15 @@ const counterRows = Array.from(rowsByKey.values());
 
     }
 
-    loadStats();
+    const form = document.getElementById("stats-form");
+    const slugInput = document.getElementById("stats-slug");
+    const allButton = document.getElementById("stats-all-button");
+
+    form?.addEventListener("submit", (event) => {
+      event.preventDefault();
+      lookupSlug(slugInput.value);
+    });
+    allButton?.addEventListener("click", () => loadAll(allButton));
   </script>
 </BaseLayout>
 
@@ -331,6 +425,31 @@ const counterRows = Array.from(rowsByKey.values());
 
   .stats-block {
     padding: 0.75rem;
+  }
+
+  .stats-form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 1rem 0 0.5rem;
+  }
+
+  .stats-form input {
+    flex: 1 1 18rem;
+    padding: 0.4rem 0.5rem;
+    font: inherit;
+  }
+
+  .stats-form button {
+    padding: 0.4rem 0.8rem;
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .stats-status {
+    min-height: 1.5em;
+    color: #666;
   }
 
   .stats-block h2 {
