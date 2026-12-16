@@ -157,6 +157,38 @@ describe("remotePosts", () => {
     expect(t.calls.length).toBe(2);
   });
 
+  test("reads members-only posts with the token and marks them", async () => {
+    let auth: string | null = null;
+    const get = remotePosts({
+      url: "https://cms.test",
+      path: "/api/protected/posts.json",
+      token: () => "s3cret",
+      fetch: ((url: string, init: RequestInit) => {
+        auth = new Headers(init.headers).get("authorization");
+        expect(url).toBe("https://cms.test/api/protected/posts.json");
+        return Promise.resolve(reply(feed(post())));
+      }) as unknown as typeof fetch,
+    });
+    const entries = await get();
+    expect(auth).toBe("Bearer s3cret");
+    expect(entries.map((e) => e.membersOnly)).toEqual([true]);
+  });
+
+  test("reads no members-only posts without a token", async () => {
+    const calls: string[] = [];
+    const get = remotePosts({
+      url: "https://cms.test",
+      path: "/api/protected/posts.json",
+      token: () => undefined,
+      fetch: ((u: string) => {
+        calls.push(u);
+        return reply(feed(post()));
+      }) as unknown as typeof fetch,
+    });
+    expect(await get()).toEqual([]);
+    expect(calls).toEqual([]);
+  });
+
   test("uses the old answer while a new one loads", async () => {
     let release: (response: Response) => void = () => {};
     let first = true;

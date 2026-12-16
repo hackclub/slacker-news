@@ -47,7 +47,7 @@ for (const column of getSlackColumns()) {
 const [site, posts, allChangelogs, acknowledgements, opinionItems, newsItems, essayItems] =
   await Promise.all([
     getSiteConfig(),
-    getPosts(),
+    getPosts({ includeProtected: authenticated }),
     getChangelogEntries(),
     getAcknowledgements(),
     getColumnFeedItems("opinion", authenticated),

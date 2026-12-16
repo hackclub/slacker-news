@@ -1,6 +1,7 @@
 import { getCollection, getEntry, type CollectionEntry } from "astro:content";
 import {
   getRemotePosts,
+  getRemoteProtectedPosts,
   selectRemote,
   type RemoteEntry,
 } from "./remote-content";
@@ -49,6 +50,8 @@ export type Post = {
   series?: string;
   /** Every post of that series, oldest first, this one included. */
   seriesParts?: PostReference[];
+  /** A members-only post from the CMS, for signed-in readers only. */
+  membersOnly?: true;
 };
 
 type ChangelogBase = {
@@ -318,20 +321,28 @@ export async function getSiteConfig(): Promise<SiteConfig> {
 /**
  * `includeRemote: false` leaves out posts read from the CMS. The feed uses it
  * (see feed.xml.js): a bot posts every new feed item to Slack.
+ *
+ * Members-only posts from the CMS are left out unless `includeProtected` is
+ * set, which only a page for a signed-in reader (or a feed whose token may
+ * read protected articles) does. Like protected articles from Slack, they are
+ * never prerendered and never in search, archives or the sitemap.
  */
 export async function getPosts({
   includeRemote = true,
-}: { includeRemote?: boolean } = {}): Promise<Post[]> {
+  includeProtected = false,
+}: { includeRemote?: boolean; includeProtected?: boolean } = {}): Promise<
+  Post[]
+> {
   // One page render asks for the posts several times (the page, the newswire,
   // the Slack columns), and each answer means sorting and reading every post.
   // Share one answer for a few seconds. Not in development, where content
   // changes as it is edited.
-  const key = includeRemote ? "all" : "repository";
+  const key = `${includeRemote ? "all" : "repository"}${includeRemote && includeProtected ? "+protected" : ""}`;
   const cached = postsCache.get(key);
   if (cached && Date.now() - cached.at < POSTS_MEMO_MS) {
     return [...(await cached.posts)];
   }
-  const posts = buildPosts(includeRemote);
+  const posts = buildPosts(includeRemote, includeRemote && includeProtected);
   if (!import.meta.env.DEV) {
     postsCache.set(key, { at: Date.now(), posts });
     posts.catch(() => postsCache.delete(key));
@@ -342,14 +353,25 @@ export async function getPosts({
 const POSTS_MEMO_MS = 5_000;
 const postsCache = new Map<string, { at: number; posts: Promise<Post[]> }>();
 
-async function buildPosts(includeRemote: boolean): Promise<Post[]> {
+async function buildPosts(
+  includeRemote: boolean,
+  includeProtected: boolean,
+): Promise<Post[]> {
   const files = await getCollection("posts");
   // Posts from the CMS join the ones in the repository. A CMS post whose id
   // is also a file is ignored unless CMS_OVERRIDE_FILES=1. If the CMS is down
   // there are none, and nothing changes.
+  const [shared, protectedOnes] = await Promise.all([
+    includeRemote ? getRemotePosts() : [],
+    includeProtected ? getRemoteProtectedPosts() : [],
+  ]);
+  const sharedIds = new Set(shared.map((entry) => entry.id));
   const remote = includeRemote
     ? selectRemote(
-        (await getRemotePosts()).filter((entry) => !isChangelogId(entry.id)),
+        [
+          ...shared,
+          ...protectedOnes.filter((entry) => !sharedIds.has(entry.id)),
+        ].filter((entry) => !isChangelogId(entry.id)),
         files.map((entry) => entry.id),
       )
     : [];
@@ -411,6 +433,9 @@ async function buildPosts(includeRemote: boolean): Promise<Post[]> {
         responseTo,
         followUpTo,
         series: entry.data.series?.trim() || undefined,
+        ...("membersOnly" in entry && entry.membersOnly
+          ? { membersOnly: true as const }
+          : {}),
       } satisfies Post;
     });
 

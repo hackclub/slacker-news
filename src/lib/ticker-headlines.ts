@@ -10,6 +10,12 @@ export type TickerHeadline = { title: string; href: string; date: number };
 // (e.g. YSWS) can't crowd out every other article type in the ticker.
 export const MAX_HEADLINES_PER_SOURCE = 4;
 
+/**
+ * The ticker source for members-only CMS posts. Like a protected Slack
+ * column, the browser fetches it, and only a signed-in reader gets it.
+ */
+export const MEMBERS_TICKER_SOURCE = "members-only";
+
 export async function getSlackColumnHeadlines(
   column: SlackColumnConfig,
 ): Promise<TickerHeadline[]> {

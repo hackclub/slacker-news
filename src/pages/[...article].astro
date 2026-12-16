@@ -1,7 +1,7 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
 import { bylineTransitionName, excerptTransitionName, titleTransitionName } from "../lib/transitions";
-import { getSiteConfig } from "../lib/content";
+import { getPosts, getSiteConfig } from "../lib/content";
 import { getMarkdownColumnArticles, MARKDOWN_COLUMNS } from "../lib/indigest";
 import SlackMention from "../components/SlackMention.astro";
 import SlackAvatar from "../components/SlackAvatar.astro";
@@ -9,37 +9,45 @@ import SlackMrkdwnBody from "../components/SlackMrkdwnBody.astro";
 import SubmitFollowUp from "../components/SubmitFollowUp.astro";
 import Comments from "../components/Comments.astro";
 import CommentsHash from "../components/CommentsHash.astro";
+import StoryPage from "../components/StoryPage.astro";
 
-// Articles published from Slack into the markdown columns. Markdown posts are
-// prerendered by [...slug].astro, which Astro tries first, so only paths it
-// does not know reach this page.
+// Articles published from Slack into the markdown columns, and members-only
+// posts from the CMS. Other posts are prerendered by [...slug].astro, which
+// Astro tries first, so only paths it does not know reach this page.
 export const prerender = false;
 
 const path = `/${Astro.params.article ?? ""}/`;
 // Every unmatched path lands here, so only ones shaped like an article
 // (/<markdown column>/<slug>/) are worth asking Indigest about.
 const segments = (Astro.params.article ?? "").split("/").filter(Boolean);
+const articleShaped = segments.length === 2 && MARKDOWN_COLUMNS.includes(segments[0]!);
+// A members-only CMS post is treated like a protected article from Slack.
+const membersPost = articleShaped
+  ? (await getPosts({ includeProtected: true })).find(
+      (post) => post.membersOnly && post.url === path,
+    )
+  : undefined;
 const found =
-  segments.length === 2 && MARKDOWN_COLUMNS.includes(segments[0]!)
+  articleShaped && !membersPost
     ? (await getMarkdownColumnArticles(true)).find(
         ({ article }) => article.url === path,
       )
     : undefined;
 
-if (!found) {
+if (!found && !membersPost) {
   Astro.response.headers.set("Cache-Control", "no-store");
   return Astro.rewrite("/404");
 }
 
-const { integration, message, article } = found;
-if (integration.authRequired && !Astro.locals.user) {
+const isProtected = Boolean(membersPost) || Boolean(found?.integration.authRequired);
+if (isProtected && !Astro.locals.user) {
   return Astro.redirect(`/auth/login?returnTo=${encodeURIComponent(Astro.url.pathname)}`);
 }
 
 // A protected article must never land in a shared cache.
 Astro.response.headers.set(
   "Cache-Control",
-  integration.authRequired
+  isProtected
     ? "private, no-store"
     : "public, max-age=0, s-maxage=86400, stale-while-revalidate=604800",
 );
@@ -48,8 +56,14 @@ const site = await getSiteConfig();
 
 // An author given as a Slack ID (bare or as <@ID>) renders as a mention, like
 // the poster does when no author is given.
-const authorId = article.author?.match(/^<?@?([UW][A-Z0-9]+)(?:\|[^>]*)?>?$/)?.[1];
+const message = found?.message;
+const article = found?.article;
+const authorId = article?.author?.match(/^<?@?([UW][A-Z0-9]+)(?:\|[^>]*)?>?$/)?.[1];
 ---
+
+{membersPost && <StoryPage slug={membersPost.slug} authenticated />}
+
+{message && article && (
 
 <BaseLayout
   title={article.title}
@@ -97,3 +111,4 @@ const authorId = article.author?.match(/^<?@?([UW][A-Z0-9]+)(?:\|[^>]*)?>?$/)?.[
     </footer>
   </article>
 </BaseLayout>
+)}

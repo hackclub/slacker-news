@@ -1,7 +1,7 @@
 ---
 import { getPosts } from "../lib/content";
 import { getSlackColumns } from "../lib/indigest";
-import { MAX_HEADLINES_PER_SOURCE } from "../lib/ticker-headlines";
+import { MAX_HEADLINES_PER_SOURCE, MEMBERS_TICKER_SOURCE } from "../lib/ticker-headlines";
 
 // Article headlines come from local content, so they render with the page.
 // Slack columns and figures stream in from the browser as each API answers.
@@ -16,9 +16,12 @@ const headlines = (await getPosts()).filter((post) => {
 
 // Protected columns' titles stay hidden from signed-out readers, as on the
 // homepage.
-const slackColumns = getSlackColumns()
-  .filter((column) => !column.authRequired || Astro.locals.user)
-  .map((column) => column.column);
+const slackColumns = [
+  ...getSlackColumns()
+    .filter((column) => !column.authRequired || Astro.locals.user)
+    .map((column) => column.column),
+  ...(Astro.locals.user ? [MEMBERS_TICKER_SOURCE] : []),
+];
 ---
 
 <div
