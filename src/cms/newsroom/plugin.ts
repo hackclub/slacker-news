@@ -23,6 +23,7 @@ import { readHits, searchUrl } from "../rich/slack-search";
 import type { SlackKind } from "../rich/slack-search";
 import {
   Loops,
+  loopsConfigured,
   newsletterLists,
   newsletterMode,
   sendArticle,
@@ -1964,6 +1965,11 @@ async function newsletterArticle(
   };
 }
 
+/** What this install can do, for the admin to hide what it cannot. */
+async function features() {
+  return { newsletter: loopsConfigured(process.env) };
+}
+
 /** Sends an article's newsletter, or carries on with one that stopped. */
 async function sendNewsletter(ctx: Ctx, id: string) {
   try {
@@ -2497,6 +2503,7 @@ export function createPlugin() {
       admin: { permission: "content:create", handler: admin },
       // The profile page: anyone signed in who may write a draft.
       profile: { permission: "content:create", handler: profile },
+      features: { permission: "content:create", handler: features },
     },
     hooks: {
       "plugin:activate": async (_event, ctx) => {
