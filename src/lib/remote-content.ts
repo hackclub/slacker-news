@@ -17,6 +17,10 @@
  *
  * An id under `changelogs/` is a long-form changelog, not a post.
  *
+ * Members-only posts come the same way from `/api/protected/posts.json`, which
+ * answers only with `Authorization: Bearer <CMS_PROTECTED_TOKEN>`. Without
+ * that token set, none are read.
+ *
  * Only published posts are served. Entries that break the contract are
  * dropped one by one; the rest still show.
  */
@@ -42,6 +46,8 @@ export type RemoteEntry = {
   /** The post, already rendered and sanitised. */
   html: string;
   authorSlackIds?: string[];
+  /** Read from the protected endpoint: only for signed-in readers. */
+  membersOnly?: true;
 };
 
 const YOUTUBE = ["www.youtube.com", "www.youtube-nocookie.com"];
@@ -193,6 +199,10 @@ export function selectRemote(
 
 export type RemoteOptions = {
   url?: string;
+  /** Where the posts are, under `url`. */
+  path?: string;
+  /** Sent as a bearer token. When given and empty, nothing is fetched. */
+  token?: () => string | undefined;
   /** Fetch implementation, for tests. */
   fetch?: typeof fetch;
   now?: () => number;
@@ -215,26 +225,35 @@ export function remotePosts(options: RemoteOptions = {}) {
   const now = () => (options.now ?? Date.now)();
   const warn = options.warn ?? ((m: string) => console.warn(m));
 
-  async function load(base: string): Promise<RemoteEntry[]> {
+  async function load(base: string, token?: string): Promise<RemoteEntry[]> {
     const timeoutMs =
       options.timeoutMs ?? Number(process.env.CMS_CONTENT_TIMEOUT_MS || 2500);
     const response = await (options.fetch ?? fetch)(
-      `${base.replace(/\/+$/, "")}/api/public/posts.json`,
+      `${base.replace(/\/+$/, "")}${options.path ?? "/api/public/posts.json"}`,
       {
         signal: AbortSignal.timeout(timeoutMs),
-        headers: { accept: "application/json" },
+        headers: {
+          accept: "application/json",
+          ...(token ? { authorization: `Bearer ${token}` } : {}),
+        },
+        // A members-only answer must never be kept by a cache on the way.
+        ...(token ? { cache: "no-store" as const } : {}),
       },
     );
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const text = await response.text();
     if (text.length > MAX_BYTES) throw new Error("response too large");
     const entries = parseRemotePosts(JSON.parse(text));
-    return entries;
+    return token
+      ? entries.map((entry) => ({ ...entry, membersOnly: true as const }))
+      : entries;
   }
 
   return async function get(): Promise<RemoteEntry[]> {
     const base = url();
     if (!base) return [];
+    const token = options.token?.();
+    if (options.token && !token) return [];
     const t = now();
     const freshMs = options.freshMs ?? 60_000;
     const backoffMs = options.backoffMs ?? 30_000;
@@ -242,7 +261,7 @@ export function remotePosts(options: RemoteOptions = {}) {
     if (failedAt !== undefined && t - failedAt < backoffMs) {
       return lastGood?.posts ?? [];
     }
-    const refresh = (inFlight ??= load(base)
+    const refresh = (inFlight ??= load(base, token)
       .then((posts) => {
         lastGood = { at: now(), posts };
         failedAt = undefined;
@@ -268,3 +287,9 @@ export function remotePosts(options: RemoteOptions = {}) {
 
 /** The client the site uses. */
 export const getRemotePosts = remotePosts();
+
+/** The members-only posts. Callers show them only to signed-in readers. */
+export const getRemoteProtectedPosts = remotePosts({
+  path: "/api/protected/posts.json",
+  token: () => process.env.CMS_PROTECTED_TOKEN,
+});

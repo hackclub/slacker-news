@@ -114,20 +114,27 @@ function revokedTokenNotice(context, revokedAt) {
   };
 }
 
-// Articles from integrations with markdown columns, in the categories the
-// feed wants.
-async function getMarkdownColumnItems(wants, tokenAccess) {
-  // Protected messages are loaded only when the feed opted in and its token
-  // can read at least one protected integration.
-  const includeProtected =
+// Whether protected articles are loaded: only when the feed opted in and its
+// token can read at least one protected integration. Members-only CMS posts
+// follow the same rule.
+function readsProtectedArticles(wants, tokenAccess) {
+  return (
     wants("protected", false) &&
     getSlackColumns().some(
       (column) =>
         column.markdownColumns &&
         column.authRequired &&
         tokenAccess.canRead(column),
-    );
-  const articles = await getMarkdownColumnArticles(includeProtected);
+    )
+  );
+}
+
+// Articles from integrations with markdown columns, in the categories the
+// feed wants.
+async function getMarkdownColumnItems(wants, tokenAccess) {
+  const articles = await getMarkdownColumnArticles(
+    readsProtectedArticles(wants, tokenAccess),
+  );
 
   return articles
     .filter(
@@ -233,16 +240,17 @@ async function trackFeedView(context) {
 
 export async function GET(context) {
   const site = await getSiteConfig();
+  const wants = getColumnSelection(context);
+  const tokenAccess = await getTokenAccess(context);
   // Posts from the CMS stay out of the feed until CMS_IN_FEED=1: a bot posts
   // every new feed item to Slack, so a test article must not reach it.
   const posts = await getPosts({
     includeRemote: process.env.CMS_IN_FEED === "1",
+    includeProtected: readsProtectedArticles(wants, tokenAccess),
   });
   const changelogs = await getChangelogEntries({
     includeRemote: process.env.CMS_IN_FEED === "1",
   });
-  const wants = getColumnSelection(context);
-  const tokenAccess = await getTokenAccess(context);
   const [slackItems, markdownColumnItems] = await Promise.all([
     getSlackItems(getFeedSlackColumns(wants, tokenAccess)),
     getMarkdownColumnItems(wants, tokenAccess),
@@ -275,6 +283,14 @@ export async function GET(context) {
             .join("")
         : `<p>${escapeHtml(post.excerpt)}</p>`;
 
+      // As for protected Slack articles, a reader of the feed cannot open a
+      // members-only page to find its byline, so the feed names the author.
+      const authors = [post.author ?? []].flat();
+      const creator =
+        post.membersOnly && authors.length
+          ? `<dc:creator>${escapeHtml(authors.join(", "))}</dc:creator>`
+          : "";
+
       return {
         title: post.title,
         description: post.excerpt,
@@ -283,7 +299,7 @@ export async function GET(context) {
         content: paragraphContent,
 
         // @astrojs/rss doesn't support Media RSS
-        customData: `
+        customData: `${creator}
                 <media:content url="${leadingImageSrc}" medium="image" />
                 <media:thumbnail url="${leadingImageSrc}" />
                 <media:title type="plain">${leadingImageAlt}</media:title>
