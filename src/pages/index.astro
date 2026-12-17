@@ -19,6 +19,15 @@ const site = await getSiteConfig();
 ---
 
 <BaseLayout siteTitle={site.title} siteDescription={site.description}>
+  <script is:inline>
+    // Asks for the signed-in front while the rest of the page loads; the
+    // script below puts it in place. Same cookie as isMarked() there.
+    if (document.cookie.split("; ").includes("sn_in=1")) {
+      window.snMemberFront = fetch("/members/home/", { credentials: "same-origin", cache: "no-store" }).catch(
+        () => null,
+      );
+    }
+  </script>
   <HomeFront authenticated={false} />
 
   <script>
@@ -37,8 +46,11 @@ const site = await getSiteConfig();
       const front = document.querySelector<HTMLElement>("[data-home-front]");
       if (!front || front.dataset.member === "1" || swapping || !isMarked()) return;
       swapping = true;
+      const early = (window as { snMemberFront?: Promise<Response | null> }).snMemberFront;
+      delete (window as { snMemberFront?: unknown }).snMemberFront;
       try {
-        const response = await fetch("/members/home/", { credentials: "same-origin", cache: "no-store" });
+        const response = await (early ?? fetch("/members/home/", { credentials: "same-origin", cache: "no-store" }));
+        if (!response) return;
         if (response.status === 401) {
           // The marker is stale: nobody is signed in.
           document.cookie = "sn_in=; Path=/; Max-Age=0; SameSite=Lax";
@@ -59,6 +71,8 @@ const site = await getSiteConfig();
       }
     }
 
+    // On the first load astro:page-load waits for every image, so start now.
+    void showMemberFront();
     document.addEventListener("astro:page-load", showMemberFront);
     document.addEventListener("sn:signed-in", showMemberFront);
   </script>
