@@ -2,6 +2,7 @@
 import mdxRenderer from "@astrojs/mdx/server.js";
 import { experimental_AstroContainer as AstroContainer } from "astro/container";
 import { loadChangelogs, loadPosts } from "#content-source";
+import { absoluteMediaUrls } from "./media-urls";
 import { CONTRACT_VERSION } from "./remote-content";
 
 /**
@@ -12,6 +13,7 @@ export async function buildServedPosts(
   keep: (entry: { data: { membersOnly?: boolean } }) => boolean,
   changelogs = true,
 ): Promise<string> {
+  const origin = process.env.EMDASH_SITE_URL;
   const container = await AstroContainer.create();
   container.addServerRenderer({ name: "@astrojs/mdx", renderer: mdxRenderer });
   const entries = (await loadPosts()).filter(keep);
@@ -30,8 +32,8 @@ export async function buildServedPosts(
         responseTo: entry.data.responseTo,
         followUpTo: entry.data.followUpTo,
         series: entry.data.series,
-        body: entry.body,
-        html: await container.renderToString(Content),
+        body: absoluteMediaUrls(entry.body, origin),
+        html: absoluteMediaUrls(await container.renderToString(Content), origin),
       });
     } catch (error) {
       // One post that will not render must not take the others with it.
@@ -56,8 +58,8 @@ export async function buildServedPosts(
         excerpt: entry.data.excerpt,
         responseTo: entry.data.responseTo,
         followUpTo: entry.data.followUpTo,
-        body: entry.body,
-        html: await container.renderToString(Content),
+        body: absoluteMediaUrls(entry.body, origin),
+        html: absoluteMediaUrls(await container.renderToString(Content), origin),
       });
     } catch (error) {
       console.warn(`public posts: skipped changelog ${entry.id}: ${error}`);
