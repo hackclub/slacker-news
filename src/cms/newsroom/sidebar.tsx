@@ -11,7 +11,8 @@
  * stay where EmDash put them.
  *
  * Widgets here: the body format, the members-only switch, a picker of other
- * articles (for "Response to" and "Follow-up to"), and one that shows nothing.
+ * articles (for "Response to" and "Follow-up to"), the summary, and one that
+ * shows nothing.
  */
 import { useEffect, useMemo, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
@@ -39,6 +40,7 @@ export function SidebarSlots() {
       {slot("members_only")}
       {slot("response_to")}
       {slot("follow_up_to")}
+      {slot("excerpt")}
       {/\/content\/posts\//.test(window.location.pathname) && (
         <span style={note}>
           An article's address starts with its category (picked under
@@ -321,6 +323,34 @@ export function ArticlesField(props: WidgetProps) {
   );
 }
 
+/**
+ * The summary. Most articles leave it empty, and lists use their opening
+ * paragraph, so it is out of the way here rather than above the body, where
+ * it looked like something that had to be filled in.
+ */
+export function SummaryField(props: WidgetProps) {
+  const value = typeof props.value === "string" ? props.value : "";
+  return (
+    <InSidebar field="excerpt">
+      <label style={{ display: "grid", gap: 6 }}>
+        <span style={heading}>Summary (optional)</span>
+        <textarea
+          value={value}
+          rows={4}
+          onChange={(event) =>
+            (props.onChange as (value: string) => void)(event.target.value)
+          }
+          style={{ ...box, resize: "vertical" }}
+        />
+        <span style={note}>
+          Shown in lists, search results and RSS. Left empty, the article's
+          opening paragraph is used.
+        </span>
+      </label>
+    </InSidebar>
+  );
+}
+
 /** A field whose value is kept but never edited here. */
 export function HiddenField(props: WidgetProps & { fieldName?: string }) {
   const name = String(props.options?.field ?? props.fieldName ?? "");
@@ -332,5 +362,6 @@ export const sidebarWidgets = {
   "body-format": BodyFormatField,
   "members-only": MembersOnlyField,
   articles: ArticlesField,
+  summary: SummaryField,
   hidden: HiddenField,
 };

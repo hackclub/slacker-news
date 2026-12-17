@@ -12,13 +12,16 @@ import { formatStoryDate, getPosts, getChangelogEntries, getSiteConfig, linkedSt
 /** A full post page. Used by the prerendered route and, with CMS=emdash, the on-demand one. */
 interface Props {
   slug: string;
+  /** Opened through a valid preview link, by someone who may read drafts. */
+  preview?: boolean;
 }
 
 const site = await getSiteConfig();
 // Members-only posts are loaded only for a signed-in reader, which also keeps
 // their titles out of the response and follow-up links on public posts. The
-// route has already turned away anyone who may not read this one.
-const allPosts = await getPosts({ includeProtected: Boolean(Astro.locals.user) });
+// route has already turned away anyone who may not read this one. A preview
+// link comes from someone who may read drafts, so it counts too.
+const allPosts = await getPosts({ includeProtected: Boolean(Astro.locals.user) || Boolean(Astro.props.preview) });
 const allChangelogs = await getChangelogEntries();
 const { slug } = Astro.props;
 

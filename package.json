@@ -58,5 +58,8 @@
   },
   "overrides": {
     "vite": "^7"
+  },
+  "patchedDependencies": {
+    "emdash@1.5.0": "patches/emdash@1.5.0.patch"
   }
 }

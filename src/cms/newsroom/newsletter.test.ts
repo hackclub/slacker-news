@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import {
   articleLmx,
   Loops,
+  loopsConfigured,
   newsletterLists,
   newsletterMode,
   sendArticle,
@@ -30,6 +31,19 @@ describe("settings", () => {
       ["opinion", "b2"],
     ]);
     expect(newsletterLists(undefined).size).toBe(0);
+  });
+  test("Loops counts as set up only with an address, a key and a list", () => {
+    const full = {
+      LOOPS_API_URL: "https://loops.test",
+      LOOPS_API_KEY: "k",
+      LOOPS_NEWSLETTER_LISTS: "news=a1",
+    };
+    expect(loopsConfigured(full)).toBe(true);
+    expect(loopsConfigured({ ...full, LOOPS_API_KEY: undefined })).toBe(false);
+    expect(loopsConfigured({ ...full, LOOPS_API_URL: "" })).toBe(false);
+    expect(loopsConfigured({ ...full, LOOPS_NEWSLETTER_LISTS: "broken" })).toBe(
+      false,
+    );
   });
 });
 

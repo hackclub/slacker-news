@@ -213,6 +213,8 @@ const excerpt = {
   slug: "excerpt",
   label: "Summary",
   type: "text",
+  // Shown in the sidebar by the newsroom plugin (src/cms/newsroom/sidebar.tsx).
+  widget: "newsroom:summary",
   options: {
     rows: 4,
     helpText:
@@ -319,7 +321,11 @@ const seed = {
       sortOrder: 1,
       // The admin list shows the article's date, not when it was last saved.
       dateField: "date",
-      supports,
+      // "preview" gives the editor a Preview button. Posts have no URL pattern
+      // (the address depends on the category), so the link is
+      // /posts/<id>?_preview=..., which [...article].astro sends on to the
+      // article's own address.
+      supports: [...supports, "preview"],
       fields: [
         title,
         date,

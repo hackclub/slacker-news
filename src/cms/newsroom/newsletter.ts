@@ -40,6 +40,21 @@ export function newsletterLists(
   return lists;
 }
 
+/**
+ * Whether articles can be emailed at all: Loops is reachable and some column
+ * has a list. Without that the "Email to subscribers" box does nothing, so the
+ * admin hides it.
+ */
+export function loopsConfigured(
+  env: Record<string, string | undefined>,
+): boolean {
+  return Boolean(
+    env.LOOPS_API_URL &&
+    env.LOOPS_API_KEY &&
+    newsletterLists(env.LOOPS_NEWSLETTER_LISTS).size > 0,
+  );
+}
+
 /** LMX is XML: text in it must not carry markup. */
 export function xml(text: string): string {
   return text

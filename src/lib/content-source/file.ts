@@ -12,6 +12,17 @@ import type {
 /** Content comes from the MDX files in src/content. */
 export const cmsEnabled = false;
 
+/** Files have no drafts, so there is nothing to preview. */
+export async function previewPostPath(
+  _id: string,
+): Promise<string | undefined> {
+  return undefined;
+}
+
+export async function previewedPostPath(): Promise<string | undefined> {
+  return undefined;
+}
+
 export async function loadPosts(): Promise<SourceEntry<PostData>[]> {
   const entries = await getCollection("posts");
   return entries.map((entry) => ({

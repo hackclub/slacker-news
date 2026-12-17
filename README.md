@@ -171,6 +171,22 @@ suggestions use the rich-text editor's internal `editor` object, which is not
 a public EmDash API, so after upgrading EmDash, try commenting and suggesting
 before deploying.
 
+### Postgres instead of SQLite
+
+With `DATABASE_URL` set (a `postgres://` URL), the CMS uses Postgres instead of
+the SQLite file on the volume. Two servers can then run at once, so a deploy
+can roll over with no gap. The container's entrypoint runs
+`scripts/emdash-postgres.mjs`: EmDash's migrations, then the content model
+(and the seed, on an empty database). The SQLite repair scripts are skipped,
+because a Postgres database is made by moving a SQLite one across.
+
+Known limits: the admin's full-text search is SQLite-only (the public site has
+its own search index); `import-slack-column.mjs` and the other scripts that open
+the database file work on SQLite only; and moving a live database across has
+not been done yet. Tried so far: migrations, seeding, the public posts list,
+and the plugins' own queries against Postgres 17. Not tried: signing in,
+the editor, publishing, and the media-usage triggers on moved data.
+
 The first visit to `/_emdash/admin` creates the administrator account.
 
 The admin is branded **Slacker Newsroom** (`admin` in `astro.config.mjs`); the
@@ -184,6 +200,9 @@ only been tried with a handful of test articles. Its comments and suggestions
 run as code inside the rich-text editor's page (`rich-review.tsx`), so the
 plugin has to run in the server process rather than a sandbox.
 
+- **Pasting from Google Docs.** The rich-text body drops the blank lines
+  Google Docs copies between paragraphs, and makes each line of a paragraph
+  its own paragraph, so a heading applies to one line only (`paste.ts`).
 - **Review.** An author sends a post for review with the **Submit for review**
   button. An editor then approves it, or requests changes with a note.
 - **Gate.** A post cannot be published or scheduled until the approvals are in
@@ -335,9 +354,10 @@ old `author` text and the JSON file are the fallback for anything not yet
 credited. Names and Slack IDs are edited in **Bylines**, with **Byline Schema**
 holding the two fields.
 
-Some fields move to a **Links and visibility** section of the sidebar, drawn by
-`src/cms/newsroom/sidebar.tsx`: the body format, the members-only switch, and
-**Response to** and **Follow-up to** as pickers of other articles by title. They
+Some fields move to a **More options** section of the sidebar, drawn by
+`src/cms/newsroom/sidebar.tsx`: the body format, the members-only switch,
+**Response to** and **Follow-up to** as pickers of other articles by title, and
+the optional **Summary** (lists use the article's opening when it is empty). They
 are still ordinary fields, so saving, drafts and co-editing work as before.
 Choosing a body format shows only that body in the editor; the other is kept.
 The author text field is hidden. EmDash gives a plugin no way to place a field

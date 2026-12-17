@@ -2,10 +2,12 @@ import {
   getEmDashCollection,
   getEmDashEntry,
   getPluginSetting,
+  getRequestContext,
   getSiteSettings,
 } from "emdash";
 import { getDb } from "emdash/runtime";
 import { sql } from "kysely";
+import { jsonField } from "../../cms/sql-dialect";
 import { allVotes } from "../../cms/newsroom/poll-votes";
 import { pollOptions } from "../../cms/newsroom/slack";
 import { portableTextToMdx } from "../../cms/rich/to-mdx";
@@ -135,15 +137,64 @@ function entry<Data>(
   return { id, data, body, render: () => render(body) };
 }
 
+/**
+ * The post a preview link (`?_preview=...`) is for, draft and all. EmDash
+ * serves a published post's draft in the collection by itself; a post that
+ * was never published is not in it, so it is fetched on its own.
+ */
+async function previewedPost(): Promise<
+  { id: string; dbId: string; data: Fields } | undefined
+> {
+  const preview = getRequestContext()?.preview;
+  if (preview?.collection !== "posts") return undefined;
+  const { entry } = await getEmDashEntry("posts", preview.id);
+  if (!entry) return undefined;
+  return {
+    id: entry.id,
+    dbId: preview.id,
+    data: entry.data as Fields,
+  };
+}
+
+function categoryOf(data: Fields): string | undefined {
+  // The category is a taxonomy term, picked in the editor's sidebar.
+  const terms = (data.terms as Record<string, { slug?: string }[]> | undefined)
+    ?.category;
+  return text(terms?.[0]?.slug);
+}
+
+/**
+ * Where the post a preview link is for lives on the site, when the link is
+ * for the post with this id. The editor's Preview button opens
+ * /posts/<id>?_preview=..., and the article page sends it on here.
+ */
+export async function previewPostPath(id: string): Promise<string | undefined> {
+  const post = await previewedPost();
+  if (!post || (post.dbId !== id && post.id !== id)) return undefined;
+  const section = categoryOf(post.data);
+  return section ? `/${section}/${post.id}/` : undefined;
+}
+
+/**
+ * The address of the post this request's preview token is for, if it carries
+ * a valid one. EmDash's middleware has already checked the token's signature
+ * and expiry, and only people who may read drafts are given one.
+ */
+export async function previewedPostPath(): Promise<string | undefined> {
+  const post = await previewedPost();
+  if (!post) return undefined;
+  const section = categoryOf(post.data);
+  return section ? `/${section}/${post.id}/` : undefined;
+}
+
 export async function loadPosts(): Promise<SourceEntry<PostData>[]> {
   const entries = await loadAll("posts");
+  const previewed = await previewedPost();
+  if (previewed && !entries.some((entry) => entry.id === previewed.id))
+    entries.push({ id: previewed.id, data: previewed.data });
   return entries.flatMap(({ id: slug, data }) => {
-    // The category is a taxonomy term, picked in the editor's sidebar. An
-    // article without one has no address, so it stays off the site.
-    const terms = (
-      data.terms as Record<string, { slug?: string }[]> | undefined
-    )?.category;
-    const category = text(terms?.[0]?.slug);
+    // An article without a category has no address, so it stays off the site.
+    const category = categoryOf(data);
     if (!category) {
       console.warn(`CMS post "${slug}" has no category, so it is not shown.`);
       return [];
@@ -230,7 +281,7 @@ export async function loadPeople(): Promise<Person[] | undefined> {
       left join _emdash_byline_fields rf on rf.slug = 'roles'
       left join _emdash_byline_field_values r
         on r.byline_id = b.id and r.field_id = rf.id
-     order by b.display_name collate nocase
+     order by lower(b.display_name)
   `.execute(await getDb());
   if (rows.length === 0) return undefined;
   // A byline field's value is stored as JSON.
@@ -284,10 +335,10 @@ export async function loadPolls(): Promise<PollData[]> {
       ts: string | null;
       slug: string | null;
     }>`
-      select json_extract(data, '$.id') as id,
-             json_extract(data, '$.channel') as channel,
-             json_extract(data, '$.ts') as ts,
-             json_extract(data, '$.slug') as slug
+      select ${jsonField("data", "id")} as id,
+             ${jsonField("data", "channel")} as channel,
+             ${jsonField("data", "ts")} as ts,
+             ${jsonField("data", "slug")} as slug
         from _plugin_storage
        where plugin_id = 'newsroom' and collection = 'polls'
     `

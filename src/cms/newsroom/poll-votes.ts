@@ -12,6 +12,7 @@
  */
 import { getDb } from "emdash/runtime";
 import { sql } from "kysely";
+import { jsonField, nowText } from "../sql-dialect";
 import { pollOptions, type PollMessage } from "./slack";
 
 /** What the plugin remembers about a poll it posted. */
@@ -30,12 +31,12 @@ const PLUGIN = "newsroom";
 /** Votes for each of `count` options, by poll id. */
 export async function allVotes(): Promise<Map<string, number[]>> {
   const { rows } = await sql<{ poll: string; option: number; votes: number }>`
-    select json_extract(data, '$.pollId') as poll,
-           json_extract(data, '$.option') as option,
+    select ${jsonField("data", "pollId")} as poll,
+           ${jsonField("data", "option")} as option,
            count(*) as votes
       from _plugin_storage
      where plugin_id = ${PLUGIN} and collection = 'pollVotes'
-     group by poll, option
+     group by 1, 2
   `.execute(await getDb());
   const byPoll = new Map<string, number[]>();
   for (const { poll, option, votes } of rows) {
@@ -115,7 +116,7 @@ export async function vote(
   const key = `${pollId}:${userId}`;
   const db = await getDb();
   const had = await sql<{ option: number }>`
-    select json_extract(data, '$.option') as option from _plugin_storage
+    select ${jsonField("data", "option")} as option from _plugin_storage
      where plugin_id = ${PLUGIN} and collection = 'pollVotes' and id = ${key}
   `.execute(db);
   if (had.rows[0] && Number(had.rows[0].option) === option) {
@@ -129,7 +130,7 @@ export async function vote(
       insert into _plugin_storage (plugin_id, collection, id, data)
       values (${PLUGIN}, 'pollVotes', ${key}, ${data})
       on conflict (plugin_id, collection, id)
-      do update set data = excluded.data, updated_at = datetime('now')
+      do update set data = excluded.data, updated_at = ${nowText()}
     `.execute(db);
   }
   return { ...poll, votes: await tally(pollId, poll.options.length) };
