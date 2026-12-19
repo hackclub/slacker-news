@@ -3,7 +3,7 @@ import { glob } from "astro/loaders";
 
 const posts = defineCollection({
   loader: glob({
-    pattern: "{essays,news,opinion}/**/*.mdx",
+    pattern: "{essays,news,opinion,reports}/**/*.mdx",
     base: "./src/content/posts",
   }),
   schema: z.object({

@@ -19,5 +19,19 @@ export const legacyRedirects = {
   "/tragedy-anticommons": "/opinion/tragedy-anticommons",
   "/transparency-debate": "/news/transparency-debate",
   "/welcome-to-slacker-news": "/news/welcome-to-slacker-news",
-  "/changelog/ysws-progress-report-1": "/changelogs/ysws-progress-report-1",
+  "/changelog/ysws-progress-report-1": "/reports/ysws-progress-report-1",
+  // The YSWS Quality & Integrity reports were changelogs until they moved to
+  // Reports. /feed.xml still names the old addresses (see movedStories).
+  "/changelogs/ysws-progress-report-1": "/reports/ysws-progress-report-1",
+  "/changelogs/ysws-progress-report-2": "/reports/ysws-progress-report-2",
+  "/changelogs/ysws-progress-report-3": "/reports/ysws-progress-report-3",
+};
+
+// Stories that moved, by their new address, with the address a feed reader
+// first saw them at. A feed item's GUID is its link, so /feed.xml keeps linking
+// the old address (which redirects) to avoid showing these as new items.
+export const movedStories = {
+  "/reports/ysws-progress-report-1/": "/changelogs/ysws-progress-report-1/",
+  "/reports/ysws-progress-report-2/": "/changelogs/ysws-progress-report-2/",
+  "/reports/ysws-progress-report-3/": "/changelogs/ysws-progress-report-3/",
 };
