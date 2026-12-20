@@ -7,6 +7,7 @@ import {
   createMarkdownProcessor,
   type MarkdownRenderer,
 } from "@astrojs/markdown-remark";
+import sanitizeHtml from "sanitize-html";
 
 let processor: Promise<MarkdownRenderer> | undefined;
 
@@ -103,6 +104,42 @@ export function openingBlocks(body: string, limit: number): string[] {
   return chosen;
 }
 
+// A body can come from the CMS, so the rendered excerpt keeps only the markup
+// an opening paragraph needs: no scripts, event handlers, styles or embeds.
+function cleanExcerpt(html: string): string {
+  return sanitizeHtml(html, {
+    allowedTags: [
+      "p",
+      "br",
+      "ul",
+      "ol",
+      "li",
+      "strong",
+      "b",
+      "em",
+      "i",
+      "del",
+      "s",
+      "code",
+      "sup",
+      "sub",
+      "span",
+      "img",
+    ],
+    allowedAttributes: {
+      span: ["class", "data-slack-channel-id"],
+      img: ["class", "src", "alt"],
+      ol: ["start"],
+    },
+    allowedClasses: {
+      span: ["excerpt-link", "slack_user", "slack_channel"],
+      img: ["emoji"],
+    },
+    allowedSchemes: ["https"],
+    allowProtocolRelative: false,
+  });
+}
+
 export async function renderOpeningHtml(
   body: string,
   limit: number,
@@ -110,9 +147,11 @@ export async function renderOpeningHtml(
   const blocks = openingBlocks(body, limit);
   if (blocks.length === 0) return "";
   const { code } = await (await getProcessor()).render(blocks.join("\n\n"));
-  return code
-    .replace(/<a\b[^>]*>/g, '<span class="excerpt-link">')
-    .replace(/<\/a>/g, "</span>");
+  return cleanExcerpt(
+    code
+      .replace(/<a\b[^>]*>/g, '<span class="excerpt-link">')
+      .replace(/<\/a>/g, "</span>"),
+  );
 }
 
 // Slack-published articles already arrive as plain paragraphs.
