@@ -9,6 +9,19 @@ export type Token =
   | { type: "bold" | "italic" | "strike"; children: Token[] };
 
 // Slack escapes these three characters in mrkdwn.
+/**
+ * The tokens of Slack mrkdwn, in the order they are tried. Triple-backtick
+ * blocks come first so their fences never pair up as inline code. Styled spans
+ * treat <...> (and, in italics, :emoji:) as one unit, so a link inside them can
+ * carry markers (like the _ in a Wikipedia URL) without ending the span.
+ *
+ * Inside a styled span each character can be read only one way: a < or : that
+ * does not start a unit is matched on its own. Overlapping alternatives there
+ * made an unclosed marker backtrack exponentially on published text.
+ */
+export const SLACK_TOKEN_PATTERN =
+  /(```[\s\S]*?```|`[^`\n]+`|\*\*(?:<[^>\n]*>|<(?![^>\n]*>)|[^*\n<])+?\*\*|\*(?:<[^>\n]*>|<(?![^>\n]*>)|[^*\n<])+?\*|(?<!\w)_(?:<[^>\n]*>|<(?![^>\n]*>)|:[A-Za-z0-9_+-]+:|:(?![A-Za-z0-9_+-]+:)|[^_\n<:])+?_(?!\w)|(?<!\w)~(?:<[^>\n]*>|<(?![^>\n]*>)|[^~\n<])+?~(?!\w)|<(?:https?:\/\/|mailto:)[^>|\s]+(?:\|[^>]*)?>|<@[^>]+>|<![^>]+>|<#.+?>|#[A-Za-z0-9][A-Za-z0-9_-]*|:[A-Za-z0-9_+-]+:|\b(?<![@\w.<&!#])(?:https?:\/\/)?(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}(?::\d{1,5})?(?:[/?#][^\s<>'"]*)?(?![a-z0-9-]))/gi;
+
 export function decodeSlackEntities(text: string): string {
   return text
     .replace(/&lt;/g, "<")
@@ -205,12 +218,21 @@ export function parseSlackBlocks(input: string): SlackBlock[] {
 // A message's text for display: Slack mrkdwn (links, channels, bold) when
 // stored, else the plain text. Quote lines carry a "> " marker in mrkdwn;
 // there is no quote rendering on cards, so the marker is dropped.
-export function slackMessageMrkdwn(message: { text: string; formattedText?: string | null }): string {
-  return message.formattedText ? message.formattedText.replace(/^(?:&gt;|>) ?/gm, "") : message.text;
+export function slackMessageMrkdwn(message: {
+  text: string;
+  formattedText?: string | null;
+}): string {
+  return message.formattedText
+    ? message.formattedText.replace(/^(?:&gt;|>) ?/gm, "")
+    : message.text;
 }
 
 export function truncateSlackWords(input: string, count: number): string {
-  const words = input.replace(/\s+/g, " ").trim().match(/(?:<[^>]*>|\S)+/g) ?? [];
+  const words =
+    input
+      .replace(/\s+/g, " ")
+      .trim()
+      .match(/(?:<[^>]*>|\S)+/g) ?? [];
   const wordWeight = (word: string) => word.split(/-+/).filter(Boolean).length;
   const totalWeight = words.reduce((sum, word) => sum + wordWeight(word), 0);
   if (totalWeight <= count) return input;
