@@ -84,7 +84,9 @@ function parseList(lines: string[]): SlackBlock {
 
 // A line that is one italic span from end to end. Links inside count as one
 // unit, so underscores in their URLs do not end the span.
-const wholeItalicLine = /^_((?:<[^>\n]*>|[^_\n])+?)_$/;
+// a < that does not start a whole <...> is matched on its own, so each
+// character has one reading and an unclosed _ cannot backtrack exponentially
+const wholeItalicLine = /^_((?:<[^>\n]*>|<(?![^>\n]*>)|[^_\n<])+?)_$/;
 
 // Italic lines that open a message are an editor's note or disclosure, like
 // the italic intros of markdown posts, so they read as a quote.

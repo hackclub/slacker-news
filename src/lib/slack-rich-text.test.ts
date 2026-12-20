@@ -107,3 +107,17 @@ describe("SLACK_TOKEN_PATTERN", () => {
     }
   });
 });
+
+describe("whole italic lines", () => {
+  test("an italic line keeps its links", () => {
+    const blocks = parseSlackBlocks("_see <https://x.test/a_b|a_b> now_");
+    expect(JSON.stringify(blocks)).not.toContain('"text":"_see');
+  });
+
+  test("an unclosed _ before many links is parsed in bounded time", () => {
+    const started = performance.now();
+    parseSlackBlocks("_" + "<a>".repeat(5000) + "_x");
+    parseSlackBlocks("_" + "<https://x.test/|x>".repeat(2000) + " a");
+    expect(performance.now() - started).toBeLessThan(1000);
+  });
+});
