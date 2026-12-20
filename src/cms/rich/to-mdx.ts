@@ -1,7 +1,8 @@
 /**
- * Turns what the rich-text editor stores (Portable Text) into MDX, so an
- * article written there is drawn by the same code as an MDX file: same
- * markdown rules, same components.
+ * Turns what the rich-text editor stores (Portable Text) into MDX text, for
+ * excerpts and for `body` in the served posts. Articles are not drawn from
+ * it: `to-mdast.ts` is what they are drawn from, so this text is never
+ * compiled.
  *
  * Only what the editor can make is handled. A block of an unknown kind is left
  * out rather than guessed at.
@@ -40,7 +41,7 @@ function escapeText(text: string): string {
  * formula, as in Slack and in the MDX files. The colons must stand apart from
  * other words and colons, so a time like 10:30:00 stays text.
  */
-const INLINE_COMPONENT =
+export const INLINE_COMPONENT =
   /\$\$([^$\n]+?)\$\$|(?<![\w:]):([a-z0-9][a-z0-9_+'-]*):(?![\w:])/g;
 
 /** Text, escaped, with its emoji and formulas turned into components. */

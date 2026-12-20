@@ -352,11 +352,12 @@ body only, never the MDX body, which is code, and no raw HTML block. The
 admin hides the pages and buttons a submitter cannot use
 (`submitter-ui.ts`); that is for tidiness, the server is what refuses.
 
-The rich text of an article is turned into MDX and compiled when the page is
-drawn, so `to-mdx.ts` is a security boundary: it escapes everything a
-submitter can type, and has tests for the ways text could become code. A
-renderer that draws rich text without compiling it would be safer still, and
-is worth doing before opening the newsroom to the public.
+The rich text of an article is never compiled. `to-mdast.ts` builds a
+markdown syntax tree straight from what the editor stores, and
+`renderPortableText` in `mdx-runtime.ts` draws it with the same plugins and
+components as an MDX file. What a submitter types only becomes text nodes, and
+components only get string attributes. `to-mdx.ts` still writes the rich text
+out as MDX, but only as text to cut excerpts from; nothing runs it.
 
 #### Serving posts to another site
 

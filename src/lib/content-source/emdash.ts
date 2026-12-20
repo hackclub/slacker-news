@@ -9,7 +9,7 @@ import { sql } from "kysely";
 import { allVotes } from "../../cms/newsroom/poll-votes";
 import { pollOptions } from "../../cms/newsroom/slack";
 import { portableTextToMdx } from "../../cms/rich/to-mdx";
-import { renderMdx, renderSlackText } from "../mdx-runtime";
+import { renderMdx, renderPortableText, renderSlackText } from "../mdx-runtime";
 import type {
   ChangelogData,
   PollData,
@@ -125,12 +125,14 @@ function entry<Data>(
   data: Data,
   fields: Fields,
 ): SourceEntry<Data> {
-  // An article written in the rich-text editor becomes MDX here, then is drawn
-  // like any other.
-  const rich = fields.body_format === "rich";
-  const body = rich
-    ? portableTextToMdx(portableText(fields.body_rich))
-    : (text(fields.body) ?? "");
+  // An article written in the rich-text editor is drawn from what the editor
+  // stores, never compiled. Its MDX is only text, to cut excerpts from.
+  if (fields.body_format === "rich") {
+    const blocks = portableText(fields.body_rich);
+    const body = portableTextToMdx(blocks);
+    return { id, data, body, render: () => renderPortableText(blocks) };
+  }
+  const body = text(fields.body) ?? "";
   const render = fields.body_format === "slack" ? renderSlackText : renderMdx;
   return { id, data, body, render: () => render(body) };
 }

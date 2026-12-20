@@ -22,7 +22,14 @@ import {
 import { Fragment, jsx, jsxs } from "astro/jsx-runtime";
 // @ts-expect-error Exported at runtime, and what @astrojs/mdx itself imports, but missing from Astro's types.
 import { __astro_tag_component__ } from "astro/runtime/server/index.js";
+import { toJsxRuntime } from "hast-util-to-jsx-runtime";
+import type { Root as HastRoot } from "hast";
+import { gfmAutolinkLiteralFromMarkdown } from "mdast-util-gfm-autolink-literal";
 import rehypeKatex from "rehype-katex";
+import remarkRehype from "remark-rehype";
+import { unified } from "unified";
+import { VFile } from "vfile";
+import { portableTextToMdast } from "../cms/rich/to-mdast";
 import rehypeRaw from "rehype-raw";
 import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
@@ -140,4 +147,76 @@ export function renderMdx(source: string): Promise<{ Content: MdxContent }> {
     pending.catch(() => compiled.delete(key));
   }
   return pending.then((Content) => ({ Content }));
+}
+
+let richPipeline: ReturnType<typeof makeRichPipeline> | undefined;
+
+function makeRichPipeline() {
+  return unified()
+    .use(remarkSmartypants)
+    .use(remarkRehype, {
+      passThrough: ["mdxJsxFlowElement", "mdxJsxTextElement"],
+    })
+    .use(rehypeShiki, markdownConfigDefaults.shikiConfig)
+    .use(rehypeHeadingIds);
+}
+
+const drawn = new Map<string, Promise<HastRoot>>();
+
+/**
+ * An article written in the rich-text editor. It is drawn from a syntax tree
+ * built straight from what the editor stores, with the same markdown plugins
+ * and components as an MDX file, but never compiled: the writer's text cannot
+ * become code. Submitters write here, so keep it that way.
+ */
+export function renderPortableText(
+  blocks: unknown,
+): Promise<{ Content: MdxContent }> {
+  const key = createHash("sha1").update(JSON.stringify(blocks)).digest("hex");
+  let pending = drawn.get(key);
+  if (!pending) {
+    pending = (async () => {
+      const mdast = portableTextToMdast(blocks);
+      for (const transform of gfmAutolinkLiteralFromMarkdown().transforms ?? [])
+        transform(mdast);
+      richPipeline ??= makeRichPipeline();
+      return (await richPipeline.run(mdast, new VFile())) as HastRoot;
+    })();
+    if (drawn.size >= MAX_CACHED) drawn.delete(drawn.keys().next().value!);
+    drawn.set(key, pending);
+    pending.catch(() => drawn.delete(key));
+  }
+  return pending.then((hast) => {
+    const Content: MdxContent = (props = {}) => {
+      const components: Record<string, unknown> = {
+        ...mdxComponents,
+        ...(props.components as Record<string, unknown> | undefined),
+      };
+      return toJsxRuntime(hast, {
+        Fragment,
+        jsx,
+        jsxs,
+        elementAttributeNameCase: "html",
+        // Astro would print React's keys as attributes.
+        passKeys: false,
+        components,
+        // A capitalised tag is looked up by name, and that is all: anything
+        // else that would need evaluating is refused.
+        createEvaluater: () => ({
+          evaluateExpression(expression: { type: string; name?: string }) {
+            if (
+              expression.type === "Identifier" &&
+              Object.hasOwn(components, expression.name!)
+            )
+              return components[expression.name!];
+            throw new Error(`Unknown component in a rich-text article`);
+          },
+          evaluateProgram() {
+            throw new Error("Rich-text articles hold no code");
+          },
+        }),
+      } as unknown as Parameters<typeof toJsxRuntime>[1]);
+    };
+    return { Content: tagAsMdx(Content) };
+  });
 }
