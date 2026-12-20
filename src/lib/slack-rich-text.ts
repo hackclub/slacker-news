@@ -9,6 +9,19 @@ export type Token =
   | { type: "bold" | "italic" | "strike"; children: Token[] };
 
 // Slack escapes these three characters in mrkdwn.
+/**
+ * The tokens of Slack mrkdwn, in the order they are tried. Triple-backtick
+ * blocks come first so their fences never pair up as inline code. Styled spans
+ * treat <...> as one unit, so a link inside them can carry markers (like the _
+ * in a Wikipedia URL) without ending the span.
+ *
+ * Inside a styled span each character can be read only one way: a < that does
+ * not start a whole <...> is matched on its own. Overlapping alternatives
+ * there made an unclosed marker backtrack exponentially on published text.
+ */
+export const SLACK_TOKEN_PATTERN =
+  /(```[\s\S]*?```|`[^`\n]+`|\*\*(?:<[^>\n]*>|<(?![^>\n]*>)|[^*\n<])+?\*\*|\*(?:<[^>\n]*>|<(?![^>\n]*>)|[^*\n<])+?\*|(?<!\w)_(?:<[^>\n]*>|<(?![^>\n]*>)|[^_\n<])+?_(?!\w)|(?<!\w)~(?:<[^>\n]*>|<(?![^>\n]*>)|[^~\n<])+?~(?!\w)|<https?:\/\/[^>|\s]+(?:\|[^>]*)?>|<@[^>]+>|<![^>]+>|<#.+?>|#[A-Za-z0-9][A-Za-z0-9_-]*|:[A-Za-z0-9_+-]+:|\b(?<![@\w.<&!#])(?:https?:\/\/)?(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}(?::\d{1,5})?(?:[/?#][^\s<>'"]*)?(?![a-z0-9-]))/gi;
+
 export function decodeSlackEntities(text: string): string {
   return text
     .replace(/&lt;/g, "<")
