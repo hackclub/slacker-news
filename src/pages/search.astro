@@ -130,13 +130,13 @@ const site = await getSiteConfig();
                     ? escapeHtml(doc.category)
                     : "";
                 const authorLabel = doc.author
-                  ? `<span class="search-author" data-vt-byline="${bylineTransitionName(doc.url)}">by ${escapeHtml(doc.author)}</span>`
+                  ? `<span class="search-author" data-vt-byline="${escapeHtml(bylineTransitionName(doc.url))}">by ${escapeHtml(doc.author)}</span>`
                   : "";
                 return `
-              <a href="${doc.url}" class="front-block story-block">
-                <h3 class="story-block-title" data-vt-title="${titleTransitionName(doc.url)}">${escapeHtml(doc.title)}</h3>
-                <p class="story-block-excerpt" data-vt-excerpt="${excerptTransitionName(doc.url)}">${truncateWords(doc.excerpt, 24)}</p>
-                <span class="reading-time">${categoryLabel ? categoryLabel + " · " : ""}${authorLabel ? authorLabel + " · " : ""}<span class="search-reading-time" data-vt-reading-time="${readingTimeTransitionName(doc.url)}">${doc.readingTime} min read</span></span>
+              <a href="${escapeHtml(doc.url)}" class="front-block story-block">
+                <h3 class="story-block-title" data-vt-title="${escapeHtml(titleTransitionName(doc.url))}">${escapeHtml(doc.title)}</h3>
+                <p class="story-block-excerpt" data-vt-excerpt="${escapeHtml(excerptTransitionName(doc.url))}">${escapeHtml(truncateWords(doc.excerpt, 24))}</p>
+                <span class="reading-time">${categoryLabel ? categoryLabel + " · " : ""}${authorLabel ? authorLabel + " · " : ""}<span class="search-reading-time" data-vt-reading-time="${escapeHtml(readingTimeTransitionName(doc.url))}">${doc.readingTime} min read</span></span>
               </a>`;
               })
               .join("");
@@ -175,20 +175,20 @@ const site = await getSiteConfig();
               const preview =
                 terms.length > 0
                   ? buildSnippet(doc.text, terms) ?? highlightText(truncateWords(doc.excerpt, 24), terms)
-                  : truncateWords(doc.excerpt, 24);
+                  : escapeHtml(truncateWords(doc.excerpt, 24));
               const categoryLabel = isSlack
                 ? `<span class="slack-column-badge">${escapeHtml(doc.category)}</span>`
                 : doc.category
                   ? escapeHtml(doc.category)
                   : "";
               const authorLabel = doc.author
-                ? `<span class="search-author" data-vt-byline="${bylineTransitionName(doc.url)}">by ${escapeHtml(doc.author)}</span>`
+                ? `<span class="search-author" data-vt-byline="${escapeHtml(bylineTransitionName(doc.url))}">by ${escapeHtml(doc.author)}</span>`
                 : "";
               return `
-              <a href="${doc.url}" class="front-block story-block">
-                <h3 class="story-block-title" data-vt-title="${titleTransitionName(doc.url)}">${terms.length > 0 ? highlightText(doc.title, terms) : escapeHtml(doc.title)}</h3>
-                <p class="story-block-excerpt" data-vt-excerpt="${excerptTransitionName(doc.url)}">${preview}</p>
-                <span class="reading-time">${categoryLabel ? categoryLabel + " · " : ""}${authorLabel ? authorLabel + " · " : ""}<span class="search-reading-time" data-vt-reading-time="${readingTimeTransitionName(doc.url)}">${doc.readingTime} min read</span></span>
+              <a href="${escapeHtml(doc.url)}" class="front-block story-block">
+                <h3 class="story-block-title" data-vt-title="${escapeHtml(titleTransitionName(doc.url))}">${terms.length > 0 ? highlightText(doc.title, terms) : escapeHtml(doc.title)}</h3>
+                <p class="story-block-excerpt" data-vt-excerpt="${escapeHtml(excerptTransitionName(doc.url))}">${preview}</p>
+                <span class="reading-time">${categoryLabel ? categoryLabel + " · " : ""}${authorLabel ? authorLabel + " · " : ""}<span class="search-reading-time" data-vt-reading-time="${escapeHtml(readingTimeTransitionName(doc.url))}">${doc.readingTime} min read</span></span>
               </a>`;
             })
             .join("");
