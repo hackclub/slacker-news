@@ -1,16 +1,12 @@
 ---
 import SlackRichTextRenderer from "./SlackRichTextRenderer.astro";
-import { decodeSlackEntities, type Token } from "../lib/slack-rich-text";
+import { decodeSlackEntities, SLACK_TOKEN_PATTERN as tokenPattern, type Token } from "../lib/slack-rich-text";
 
 interface Props {
   text: string;
 }
 
 const { text } = Astro.props;
-// Triple-backtick blocks come first so their fences never pair up as inline
-// code. Styled spans treat <...> as one unit, so a link inside them can carry
-// markers (like the _ in a Wikipedia URL) without ending the span.
-const tokenPattern = /(```[\s\S]*?```|`[^`\n]+`|\*\*(?:<[^>\n]*>|[^*\n])+?\*\*|\*(?:<[^>\n]*>|[^*\n])+?\*|(?<!\w)_(?:<[^>\n]*>|:[A-Za-z0-9_+-]+:|[^_\n])+?_(?!\w)|(?<!\w)~(?:<[^>\n]*>|[^~\n])+?~(?!\w)|<(?:https?:\/\/|mailto:)[^>|\s]+(?:\|[^>]*)?>|<@[^>]+>|<![^>]+>|<#.+?>|#[A-Za-z0-9][A-Za-z0-9_-]*|:[A-Za-z0-9_+-]+:|\b(?<![@\w.<&!#])(?:https?:\/\/)?(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}(?::\d{1,5})?(?:[/?#][^\s<>'"]*)?(?![a-z0-9-]))/gi;
 
 function tokenize(input: string): Token[] {
   const tokens: Token[] = [];
