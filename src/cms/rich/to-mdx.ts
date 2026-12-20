@@ -82,6 +82,40 @@ function attribute(name: string, value: unknown): string {
   return `${name}={${JSON.stringify(String(value))}}`;
 }
 
+/**
+ * Inline code, fenced with more backticks than any run inside it, so the code
+ * cannot close its fence and leave the rest of the text to be read as MDX. It
+ * stays on one line: a line break could end the paragraph.
+ */
+function codeSpan(text: string): string {
+  const flat = text.replace(/[\r\n]+/g, " ");
+  const longest = Math.max(
+    0,
+    ...(flat.match(/`+/g) ?? []).map((run) => run.length),
+  );
+  const fence = "`".repeat(longest + 1);
+  const lead = /^\s*/.exec(flat)?.[0] ?? "";
+  const trail = /\s*$/.exec(flat)?.[0] ?? "";
+  const core = flat.trim();
+  if (!core) return flat;
+  // Markdown strips one space at each end, so a backtick at either end does
+  // not touch the fence.
+  const pad = core.startsWith("`") || core.endsWith("`") ? " " : "";
+  return `${lead}${fence}${pad}${core}${pad}${fence}${trail}`;
+}
+
+/**
+ * MDX reads a paragraph that begins with `import` or `export` as code to run.
+ * Written as an entity, the first letter is only text.
+ */
+function guardEsm(line: string): string {
+  return line.replace(
+    /^(\s*)([ie])(?=mport\b|xport\b)/,
+    (_all, space: string, letter: string) =>
+      `${space}&#${letter.charCodeAt(0)};`,
+  );
+}
+
 function spanToMdx(span: Span, defs: Map<string, MarkDef>): string {
   const marks = span.marks ?? [];
   // A link to a Slack person or channel is a mention: the site's component
@@ -101,8 +135,7 @@ function spanToMdx(span: Span, defs: Map<string, MarkDef>): string {
   }
   const code = marks.includes("code");
   // Code is verbatim: nothing inside it is escaped.
-  let out = code ? span.text : textToMdx(span.text);
-  if (code) out = wrap(out, "`");
+  let out = code ? codeSpan(span.text) : textToMdx(span.text);
   for (const mark of marks) {
     if (mark === "strong") out = wrap(out, "**");
     else if (mark === "em") out = wrap(out, "_");
@@ -122,10 +155,17 @@ function spanToMdx(span: Span, defs: Map<string, MarkDef>): string {
 
 function inline(block: PortableBlock): string {
   const defs = new Map((block.markDefs ?? []).map((def) => [def._key, def]));
-  return (block.children ?? [])
-    .map((child) => (child._type === "span" ? spanToMdx(child, defs) : ""))
-    .join("")
-    .replace(/\n/g, "  \n");
+  return (
+    (block.children ?? [])
+      .map((child) => (child._type === "span" ? spanToMdx(child, defs) : ""))
+      .join("")
+      .split(/\r\n?|\n/)
+      // A blank line would end the block and start a new one, which MDX could
+      // read as code; every line that remains is guarded the same way.
+      .filter((line, i) => i === 0 || line.trim() !== "")
+      .map(guardEsm)
+      .join("  \n")
+  );
 }
 
 function componentToMdx(block: PortableBlock): string | undefined {
@@ -199,13 +239,7 @@ export function portableTextToMdx(blocks: unknown): string {
       } else if (raw.style === "blockquote") {
         piece = prefixLines(text, "> ");
       } else if (text.trim()) {
-        // MDX reads a paragraph that begins with `import` or `export` as
-        // code to run. Written as an entity, the first letter is only text.
-        piece = text.replace(
-          /^(\s*)([ie])(?=mport\b|xport\b)/,
-          (_all, space: string, letter: string) =>
-            `${space}&#${letter.charCodeAt(0)};`,
-        );
+        piece = text;
       }
     } else if (raw._type === "break") {
       piece = "---";
