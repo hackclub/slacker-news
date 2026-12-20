@@ -1,0 +1,26 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+
+import { getSiteConfig } from "../lib/content";
+import ColumnFeedCard from "../components/ColumnFeedCard.astro";
+import { getColumnFeedItems } from "../lib/column-feed";
+
+export const prerender = false;
+
+
+const site = await getSiteConfig();
+const reportsItems = await getColumnFeedItems("reports", Boolean(Astro.locals.user));
+---
+
+<BaseLayout title="Reports Archive" siteTitle={site.title} siteDescription={site.description}>
+  <div class="archive-page">
+    <div class="section-label">REPORTS</div>
+    <hr class="section-rule" />
+    <div class="archive-list">
+
+      {reportsItems.map((item) => (
+        <ColumnFeedCard item={item} variant="story" />
+      ))}
+    </div>
+  </div>
+</BaseLayout>
