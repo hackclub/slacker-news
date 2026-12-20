@@ -2,7 +2,7 @@
 import BaseLayout from "../layouts/BaseLayout.astro";
 import { bylineTransitionName, excerptTransitionName, titleTransitionName } from "../lib/transitions";
 import { getPosts, getSiteConfig } from "../lib/content";
-import { cmsEnabled } from "#content-source";
+import { cmsEnabled, previewedPostPath, previewPostPath } from "#content-source";
 import { getMarkdownColumnArticles, MARKDOWN_COLUMNS } from "../lib/indigest";
 import SlackMention from "../components/SlackMention.astro";
 import SlackAvatar from "../components/SlackAvatar.astro";
@@ -18,20 +18,35 @@ import CommentsHash from "../components/CommentsHash.astro";
 export const prerender = false;
 
 const path = `/${Astro.params.article ?? ""}/`;
+const segments = (Astro.params.article ?? "").split("/").filter(Boolean);
+// The editor's Preview button opens /posts/<id>?_preview=..., since a post's
+// address depends on its category. Send it on to that address, token and all.
+const previewToken = Astro.url.searchParams.get("_preview");
+if (cmsEnabled && previewToken && segments.length === 2 && segments[0] === "posts") {
+  const target = await previewPostPath(segments[1]!);
+  if (target) {
+    Astro.response.headers.set("Cache-Control", "private, no-store");
+    return Astro.redirect(`${target}?_preview=${encodeURIComponent(previewToken)}`);
+  }
+}
+// A preview shows a draft, which must never land in a shared cache.
+if (previewToken) Astro.response.headers.set("Cache-Control", "private, no-store");
 // With CMS=emdash no post is prerendered, so CMS posts reach this page too.
 const cmsPost = cmsEnabled
   ? (await getPosts({ includeProtected: true })).find((post) => post.url === path)
   : undefined;
+// A valid preview link for this article lets an editor see it without the
+// site's reader login, which is separate from the CMS's own.
+const previewing = Boolean(previewToken) && (await previewedPostPath()) === path;
 if (cmsPost?.membersOnly) {
-  if (!Astro.locals.user) {
-    return Astro.redirect(`/auth/login?returnTo=${encodeURIComponent(Astro.url.pathname)}`);
+  if (!Astro.locals.user && !previewing) {
+    return Astro.redirect(`/auth/login?returnTo=${encodeURIComponent(Astro.url.pathname + Astro.url.search)}`);
   }
   // A protected article must never land in a shared cache.
   Astro.response.headers.set("Cache-Control", "private, no-store");
 }
 // Every unmatched path lands here, so only ones shaped like an article
 // (/<markdown column>/<slug>/) are worth asking Indigest about.
-const segments = (Astro.params.article ?? "").split("/").filter(Boolean);
 const found =
   !cmsPost && segments.length === 2 && MARKDOWN_COLUMNS.includes(segments[0]!)
     ? (await getMarkdownColumnArticles(true)).find(
@@ -65,7 +80,7 @@ const site = await getSiteConfig();
 const authorId = found?.article.author?.match(/^<?@?([UW][A-Z0-9]+)(?:\|[^>]*)?>?$/)?.[1];
 ---
 
-{cmsPost && <StoryPage slug={cmsPost.slug} />}
+{cmsPost && <StoryPage slug={cmsPost.slug} preview={previewing} />}
 
 {
   found && (

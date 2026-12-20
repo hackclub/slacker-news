@@ -1,4 +1,6 @@
 import { describe, expect, test } from "bun:test";
+import { evaluate } from "@mdx-js/mdx";
+import * as runtime from "react/jsx-runtime";
 import { portableTextToMdx, type PortableBlock } from "./to-mdx";
 
 const p = (
@@ -196,5 +198,57 @@ describe("portableTextToMdx", () => {
     expect(portableTextToMdx([p('$$"} /><script>x</script>{"$$ :a"b:')])).toBe(
       '<M d={"\\"} /><script>x</script>{\\""} /> :a"b:\n',
     );
+  });
+
+  test("inline code is fenced longer than any backticks inside it", () => {
+    const code = (text: string): PortableBlock => ({
+      _type: "block",
+      style: "normal",
+      children: [{ _type: "span", text, marks: ["code"] }],
+    });
+    expect(portableTextToMdx([code("a` {x} `b")])).toBe("``a` {x} `b``\n");
+    expect(portableTextToMdx([code("`x`")])).toBe("`` `x` ``\n");
+    expect(portableTextToMdx([code("a\n\nb")])).toBe("`a b`\n");
+  });
+
+  test("a line break cannot start a paragraph of code", () => {
+    expect(
+      portableTextToMdx([
+        p("hi\n\nexport const z = 1"),
+        p("a\n  \nimport x from 'y'", { style: "h2" }),
+      ]),
+    ).toBe("hi  \n&#101;xport const z = 1\n\n## a  \n&#105;mport x from 'y'\n");
+  });
+
+  test("text a submitter writes never runs when compiled", async () => {
+    const g = globalThis as { ran?: boolean };
+    const payloads: PortableBlock[] = [
+      {
+        _type: "block",
+        style: "normal",
+        children: [
+          {
+            _type: "span",
+            text: "a` {globalThis.ran = true} `b",
+            marks: ["code"],
+          },
+        ],
+      },
+      p("hi\n\nexport const z = (globalThis.ran = true)"),
+      p("x\n\n{globalThis.ran = true}", { listItem: "bullet" }),
+      p("x\n\n{globalThis.ran = true}", { style: "blockquote" }),
+    ];
+    for (const block of payloads) {
+      g.ran = false;
+      const mdx = portableTextToMdx([block]);
+      const { default: Content } = await evaluate(mdx, {
+        ...runtime,
+        format: "mdx",
+      } as Parameters<typeof evaluate>[1]);
+      try {
+        Content({ components: new Proxy({}, { get: () => () => null }) });
+      } catch {}
+      expect(g.ran, mdx).toBe(false);
+    }
   });
 });

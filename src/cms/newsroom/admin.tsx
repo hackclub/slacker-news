@@ -9,12 +9,14 @@
  *    rich-text editor.
  *  - slack-picker: search as you type in the Slack insert forms.
  *  - submitter-ui: takes editors-only pages and buttons off a submitter's screen.
+ *  - newsletter-ui: hides "Email to subscribers" when Loops is not set up.
  *  - profile-page: the Profile page, as React, because it uploads a picture.
- *  - sidebar: the "Links and visibility" section and the fields it holds.
+ *  - sidebar: the "More options" section and the fields it holds.
  */
 import "./rich-review";
 import "./slack-picker";
 import "./submitter-ui";
+import "./newsletter-ui";
 import { profilePages } from "./profile-page";
 import { SidebarSlots, sidebarWidgets } from "./sidebar";
 
@@ -28,7 +30,7 @@ export const fields = { ...sidebarWidgets };
 export const contentEditorPanels = [
   {
     id: "details",
-    title: "Links and visibility",
+    title: "More options",
     component: SidebarSlots,
     // Pages only have the body format here.
     collections: ["posts", "changelogs", "pages"],
